@@ -10,6 +10,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../models/intersection_point.dart';
 import 'overpass_signal_service.dart';
 import 'request_service.dart';
+import 'route_service.dart';
 import 'supabase_service.dart';
 import 'traffic_rtdb_service.dart';
 import 'user_service.dart';
@@ -285,6 +286,25 @@ class TrafficService {
         'Emergency escape is only available during an active ambulance trip.',
       );
     }
+    // Route gate: the junction must be on the ride's path ahead of the
+    // ambulance (same rule as automatic pre-emption). A Directions outage
+    // must never block an emergency — on failure the 1 km radius rule alone
+    // applies.
+    List<LatLng>? routePoints;
+    final routeService = RouteService();
+    try {
+      final ride = await RequestService.getRequest(rideId);
+      if (ride != null) {
+        routePoints = await routeService.fetchRoutePoints(
+          origin: LatLng(ride.pickupLat, ride.pickupLng),
+          destination: LatLng(ride.destinationLat, ride.destinationLng),
+        );
+      }
+    } catch (_) {
+      routePoints = null;
+    } finally {
+      routeService.dispose();
+    }
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw StateError(
         'Turn on location services before requesting an escape.',
@@ -340,6 +360,16 @@ class TrafficService {
           'You are ${distance.round()} m away. Move within '
           '${IntersectionPoint.escapeRequestRadiusMeters.round()} m to '
           'request an emergency escape.',
+        );
+      }
+      if (routePoints != null &&
+          !RouteService.isOnRouteAhead(
+            route: routePoints,
+            driver: LatLng(position.latitude, position.longitude),
+            position: LatLng(intersection.latitude, intersection.longitude),
+          )) {
+        throw StateError(
+          'This intersection is not on your route to the destination.',
         );
       }
       final approachDirection = _approachDirection(intersection, position);

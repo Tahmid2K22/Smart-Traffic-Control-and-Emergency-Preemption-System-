@@ -77,6 +77,74 @@ void main() {
       expect(ambulanceAlong.alongMeters, greaterThan(junctionAlong.alongMeters));
     });
   });
+
+  group('isOnRouteAhead (pre-emption gate)', () {
+    // Straight 3-point route heading north from (22.90, 89.50), 1000 m per segment.
+    final route = [
+      const LatLng(22.90, 89.50),
+      const LatLng(22.90 + 1000 / 111320, 89.50),
+      const LatLng(22.90 + 2000 / 111320, 89.50),
+    ];
+
+    test('junction on the route ahead of the driver passes', () {
+      expect(
+        RouteService.isOnRouteAhead(
+          route: route,
+          driver: const LatLng(22.90, 89.50).plusNorth(500),
+          position: const LatLng(22.90, 89.50).plusNorth(1000),
+        ),
+        isTrue,
+      );
+    });
+
+    test('junction behind the driver fails', () {
+      expect(
+        RouteService.isOnRouteAhead(
+          route: route,
+          driver: const LatLng(22.90, 89.50).plusNorth(1000),
+          position: const LatLng(22.90, 89.50).plusNorth(500),
+        ),
+        isFalse,
+      );
+    });
+
+    test('junction beside the route (off path) fails even ahead', () {
+      final latDeg = 22.90 + 1500 / 111320;
+      final lngDeg =
+          89.50 + 500 / (111320 * math.cos(22.90 * math.pi / 180));
+      expect(
+        RouteService.isOnRouteAhead(
+          route: route,
+          driver: const LatLng(22.90, 89.50).plusNorth(500),
+          position: LatLng(latDeg, lngDeg),
+        ),
+        isFalse,
+      );
+    });
+
+    test('junction just past the driver stays within the GPS tolerance', () {
+      // passedAlongToleranceMeters is 30 m; 20 m behind must still pass.
+      expect(
+        RouteService.isOnRouteAhead(
+          route: route,
+          driver: const LatLng(22.90, 89.50).plusNorth(1020),
+          position: const LatLng(22.90, 89.50).plusNorth(1000),
+        ),
+        isTrue,
+      );
+    });
+
+    test('junction beyond the tolerance behind the driver fails', () {
+      expect(
+        RouteService.isOnRouteAhead(
+          route: route,
+          driver: const LatLng(22.90, 89.50).plusNorth(1100),
+          position: const LatLng(22.90, 89.50).plusNorth(1000),
+        ),
+        isFalse,
+      );
+    });
+  });
 }
 
 extension on LatLng {

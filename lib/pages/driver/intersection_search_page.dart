@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../constants/colors.dart';
 import '../../models/intersection_point.dart';
 import '../../services/intersection_service.dart';
+import '../../services/request_service.dart';
+import '../../services/route_service.dart';
 import '../../services/traffic_service.dart';
 
 class IntersectionSearchPage extends StatefulWidget {
@@ -22,6 +25,7 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
     with WidgetsBindingObserver {
   final _intersectionService = IntersectionService();
   final _trafficService = TrafficService();
+  final _routeService = RouteService();
   final _searchController = TextEditingController();
   late Stream<List<IntersectionPoint>> _intersections;
   StreamSubscription<Position>? _positionSub;
@@ -34,6 +38,10 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
   int _locationGeneration = 0;
   bool _locationServicesDisabled = false;
   bool _permissionDeniedForever = false;
+  // Active ride's route: gates manual escapes to junctions on the path.
+  List<LatLng>? _routePoints;
+  bool _routeLoading = false;
+  bool _routeFailed = false;
 
   @override
   void initState() {
@@ -41,6 +49,7 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
     WidgetsBinding.instance.addObserver(this);
     _intersections = _intersectionService.watchIntersections();
     _startLocationUpdates();
+    _loadRoute();
   }
 
   @override
@@ -63,7 +72,53 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
     WidgetsBinding.instance.removeObserver(this);
     _positionSub?.cancel();
     _searchController.dispose();
+    _routeService.dispose();
     super.dispose();
+  }
+
+  /// Fetches the active ride's route so manual escapes can be gated to
+  /// junctions on the path — the same rule the dashboard's automatic
+  /// pre-emption applies.
+  Future<void> _loadRoute() async {
+    if (!_hasActiveRide || _routeLoading || _routePoints != null) return;
+    setState(() => _routeLoading = true);
+    try {
+      final request = await RequestService.getRequest(_dispatchId);
+      if (request == null) {
+        if (mounted) setState(() => _routeFailed = true);
+        return;
+      }
+      final points = await _routeService.fetchRoutePoints(
+        origin: LatLng(request.pickupLat, request.pickupLng),
+        destination: LatLng(request.destinationLat, request.destinationLng),
+      );
+      if (mounted) {
+        setState(() {
+          _routePoints = points;
+          _routeFailed = false;
+        });
+      }
+    } catch (_) {
+      // Directions unavailable: keep the 1 km radius rule so an API outage
+      // never blocks an emergency request.
+      if (mounted) setState(() => _routeFailed = true);
+    } finally {
+      if (mounted) setState(() => _routeLoading = false);
+    }
+  }
+
+  /// On-path gate for the list. Without a known route (Directions failed or
+  /// still loading) the 1 km radius rule alone applies — an emergency is
+  /// never blocked by a routing outage.
+  bool _isOnRoute(IntersectionPoint intersection) {
+    final route = _routePoints;
+    final position = _position;
+    if (route == null || position == null) return true;
+    return RouteService.isOnRouteAhead(
+      route: route,
+      driver: LatLng(position.latitude, position.longitude),
+      position: LatLng(intersection.latitude, intersection.longitude),
+    );
   }
 
   Future<void> _startLocationUpdates() async {
@@ -195,6 +250,12 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
       _showFeedback(
         'Move within ${IntersectionPoint.escapeRequestRadiusMeters.round()} m '
         'of this intersection to request an emergency escape.',
+      );
+      return;
+    }
+    if (!_isOnRoute(intersection)) {
+      _showFeedback(
+        'This intersection is not on your route to the destination.',
       );
       return;
     }
@@ -342,9 +403,17 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Text(
-                'Browse anytime. Emergency escape requests require an active '
-                'trip and you to be within 1 km. Your location and '
-                'eligibility are checked again when sending.',
+                _hasActiveRide
+                    ? _routeLoading
+                          ? 'Checking your route — escape is limited to '
+                                'junctions on the way to the destination.'
+                          : _routeFailed
+                          ? 'Route unavailable — escape works within 1 km. '
+                                'Eligibility is checked again when sending.'
+                          : 'Escape is limited to junctions on your route, '
+                                'within 1 km ahead. Checked again when sending.'
+                    : 'Browse anytime. Emergency escape requests require an '
+                          'active trip and you to be within 1 km.',
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   color: AppColors.textGrey,
@@ -382,8 +451,14 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
                         intersection.plusCode.toLowerCase().contains(_query);
                   }).toList();
                   final position = _position;
-                  filtered.sort(
-                    (a, b) => position == null
+                  // On-route junctions first (they are the escapable ones),
+                  // then nearest first.
+                  int onPathRank(IntersectionPoint point) =>
+                      _isOnRoute(point) ? 0 : 1;
+                  filtered.sort((a, b) {
+                    final byRoute = onPathRank(a).compareTo(onPathRank(b));
+                    if (byRoute != 0) return byRoute;
+                    return position == null
                         ? a.name.compareTo(b.name)
                         : a
                               .distanceFrom(
@@ -395,8 +470,8 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
                                   position.latitude,
                                   position.longitude,
                                 ),
-                              ),
-                  );
+                              );
+                  });
                   if (filtered.isEmpty) {
                     return _buildMessage(
                       Icons.traffic_rounded,
@@ -554,6 +629,7 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
     final inRange =
         distance != null &&
         distance <= IntersectionPoint.escapeRequestRadiusMeters;
+    final onRoute = _isOnRoute(intersection);
     final sending = _sendingId == intersection.id;
     final distanceLabel = distance == null
         ? 'Distance unavailable'
@@ -561,6 +637,15 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
         ? '${distance.round()} m away'
         : '${(distance / 1000).toStringAsFixed(1)} km away';
     final plusCode = intersection.plusCode;
+    final escapeBlockedByEscapeElsewhere =
+        TrafficService.activeEscape.value != null &&
+        TrafficService.activeEscape.value!.intersectionId != intersection.id;
+    final canRequest =
+        inRange &&
+        _hasActiveRide &&
+        onRoute &&
+        _sendingId == null &&
+        !escapeBlockedByEscapeElsewhere;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -598,26 +683,40 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
               ),
             ),
           const SizedBox(height: 8),
-          Text(
-            distanceLabel,
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: inRange ? AppColors.success : AppColors.textGrey,
-            ),
+          Row(
+            children: [
+              Text(
+                distanceLabel,
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: inRange ? AppColors.success : AppColors.textGrey,
+                ),
+              ),
+              if (_routePoints != null && onRoute) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.route_rounded,
+                  size: 14,
+                  color: AppColors.success,
+                ),
+                const SizedBox(width: 2),
+                Text(
+                  'On your route',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.success,
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: inRange &&
-                      _hasActiveRide &&
-                      _sendingId == null &&
-                      (TrafficService.activeEscape.value == null ||
-                          TrafficService.activeEscape.value!.intersectionId ==
-                              intersection.id)
-                  ? () => _requestEscape(intersection)
-                  : null,
+              onPressed: canRequest ? () => _requestEscape(intersection) : null,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
@@ -639,20 +738,17 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
               label: Text(sending ? 'Sending…' : 'Request emergency escape'),
             ),
           ),
-          if (!inRange || !_hasActiveRide ||
-              (TrafficService.activeEscape.value != null &&
-                  TrafficService.activeEscape.value!.intersectionId !=
-                      intersection.id))
+          if (!canRequest)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 !_hasActiveRide
                     ? 'Accept a ride to request an escape.'
-                    : TrafficService.activeEscape.value != null &&
-                          TrafficService.activeEscape.value!.intersectionId !=
-                              intersection.id
+                    : escapeBlockedByEscapeElsewhere
                     ? 'Release the active escape at '
                         '${TrafficService.activeEscape.value!.intersectionName} first.'
+                    : !onRoute
+                    ? 'Not on your route to the destination.'
                     : distance == null
                     ? 'Enable live location to request.'
                     : 'Move within 1 km to request.',

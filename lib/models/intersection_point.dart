@@ -37,6 +37,17 @@ class IntersectionPoint {
 
   static const escapeRequestRadiusMeters = 1000.0;
 
+  /// How far ahead along the route a junction may be pre-empted (auto flow).
+  static const preemptionAheadMeters = 1000.0;
+
+  /// Max perpendicular distance from the route polyline for a junction to
+  /// count as "on the path" — gates both automatic and manual pre-emption.
+  static const onRouteCrossMeters = 80.0;
+
+  /// Tolerance for a junction the ambulance just passed (GPS jitter along
+  /// the route), so the on-path gate does not flap at the moment of crossing.
+  static const passedAlongToleranceMeters = 30.0;
+
   static const directions = ['north', 'east', 'south', 'west'];
 
   final String id;

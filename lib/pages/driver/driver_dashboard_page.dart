@@ -47,8 +47,6 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
   Timer? _countdownTimer;
   int _countdown = 30;
 
-  static const _preemptAheadMeters = 1000.0;
-  static const _preemptOnRouteMeters = 80.0;
   static const _preemptRadiusFallbackMeters = 1000.0;
   static const _releaseRadiusMeters = 1200.0;
   bool _emergencyArmed = false;
@@ -304,9 +302,9 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
         position: LatLng(point.latitude, point.longitude),
       );
       final remaining = at.alongMeters - here.alongMeters;
-      if (at.crossMeters <= _preemptOnRouteMeters &&
-          remaining > -30 &&
-          remaining <= _preemptAheadMeters &&
+      if (at.crossMeters <= IntersectionPoint.onRouteCrossMeters &&
+          remaining > -IntersectionPoint.passedAlongToleranceMeters &&
+          remaining <= IntersectionPoint.preemptionAheadMeters &&
           remaining < bestRemaining) {
         bestRemaining = remaining;
         bestAlong = at.alongMeters;
@@ -331,7 +329,8 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
 
     if (_preemptSent) {
       final passed = _preemptedAlong != null &&
-          here.alongMeters > _preemptedAlong! + 30;
+          here.alongMeters >
+              _preemptedAlong! + IntersectionPoint.passedAlongToleranceMeters;
       final leftRoute = here.crossMeters > _releaseRadiusMeters;
       if (passed || leftRoute) await _releasePreempt();
     }

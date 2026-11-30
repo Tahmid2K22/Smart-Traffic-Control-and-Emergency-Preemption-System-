@@ -5,6 +5,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 
 import '../constants/app_config.dart';
+import '../models/intersection_point.dart';
 
 /// Driving route from Google Directions + along-route math for signal trigger.
 /// Straight-line radius can't answer "junction on path within N m ahead".
@@ -152,6 +153,22 @@ class RouteService {
       along += math.sqrt(segLenSq);
     }
     return (alongMeters: bestAlong, crossMeters: bestCross);
+  }
+
+  /// True when `position` sits on the route (within
+  /// [IntersectionPoint.onRouteCrossMeters]) and is ahead of `driver` —
+  /// not yet passed, with a small GPS-jitter tolerance. Gates manual and
+  /// automatic pre-emption to junctions the ambulance will actually cross.
+  static bool isOnRouteAhead({
+    required List<LatLng> route,
+    required LatLng driver,
+    required LatLng position,
+  }) {
+    final here = locate(route: route, position: driver);
+    final at = locate(route: route, position: position);
+    final ahead = at.alongMeters - here.alongMeters;
+    return at.crossMeters <= IntersectionPoint.onRouteCrossMeters &&
+        ahead >= -IntersectionPoint.passedAlongToleranceMeters;
   }
 
   void dispose() {
