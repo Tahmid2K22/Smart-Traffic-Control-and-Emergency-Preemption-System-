@@ -18,6 +18,10 @@ class _HospitalsManagementPageState extends State<HospitalsManagementPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final _adminService = AdminService();
+  late final Stream<QuerySnapshot> _pendingStream =
+      _adminService.pendingHospitalsStream();
+  late final Stream<QuerySnapshot> _allStream =
+      _adminService.allHospitalsStream();
 
   @override
   void initState() {
@@ -74,13 +78,13 @@ class _HospitalsManagementPageState extends State<HospitalsManagementPage>
             controller: _tabs,
             children: [
               _HospitalList(
-                stream: _adminService.pendingHospitalsStream(),
+                stream: _pendingStream,
                 emptyMessage: 'No pending hospitals',
                 emptyIcon: Icons.check_circle_outline_rounded,
                 adminService: _adminService,
               ),
               _HospitalList(
-                stream: _adminService.allHospitalsStream(),
+                stream: _allStream,
                 emptyMessage: 'No hospitals registered yet',
                 emptyIcon: Icons.local_hospital_outlined,
                 adminService: _adminService,
@@ -399,7 +403,7 @@ class _HospitalCardState extends State<_HospitalCard> {
   void _confirmDelete(BuildContext ctx, String name) {
     showDialog(
       context: ctx,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Delete Hospital',
             style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
@@ -409,12 +413,12 @@ class _HospitalCardState extends State<_HospitalCard> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: Text('Cancel', style: GoogleFonts.poppins()),
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(ctx);
+              Navigator.pop(dialogCtx);
               _doAction(
                 () => widget.adminService
                     .deleteHospital(widget.id, name: name),

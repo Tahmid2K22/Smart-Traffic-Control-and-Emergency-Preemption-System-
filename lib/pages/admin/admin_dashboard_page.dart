@@ -23,8 +23,7 @@ class AdminDashboardPage extends StatefulWidget {
   State<AdminDashboardPage> createState() => _AdminDashboardPageState();
 }
 
-class _AdminDashboardPageState extends State<AdminDashboardPage>
-    with SingleTickerProviderStateMixin {
+class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _selectedTab = 0;
   final _adminService = AdminService();
 
@@ -323,6 +322,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           StreamBuilder<List<UserProfile>>(
             stream: _adminService.pendingDriversStream(),
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _buildStreamError(
+                  'Could not load pending driver verifications.',
+                );
+              }
               final users = snapshot.data ?? const [];
               if (users.isEmpty) return const SizedBox.shrink();
               return Column(
@@ -519,6 +523,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         StreamBuilder<QuerySnapshot>(
           stream: stream,
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return _buildStreamError('Could not load pending approvals.');
+            }
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
@@ -536,6 +543,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildStreamError(String message) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded, color: AppColors.warning),
+          12.widthBox,
+          Expanded(
+            child: Text(
+              message,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: AppColors.textGrey,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -585,7 +618,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   void _showLogoutDialog() {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Logout',
@@ -597,15 +630,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: Text('Cancel', style: GoogleFonts.poppins()),
           ),
           ElevatedButton(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogCtx);
+              await FirebaseAuth.instance.signOut();
               final prefs = await SharedPreferences.getInstance();
               await prefs.clear();
-              await FirebaseAuth.instance.signOut();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
@@ -659,8 +692,8 @@ class _PendingDriverTileState extends State<_PendingDriverTile> {
   @override
   Widget build(BuildContext context) {
     final String name = widget.data['name'] ?? 'Unknown';
-    final String city = widget.data['city'] ?? 'â€“';
-    final String vehicleType = widget.data['vehicleType'] ?? 'â€“';
+    final String city = widget.data['city'] ?? '–';
+    final String vehicleType = widget.data['vehicleType'] ?? '–';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -700,7 +733,7 @@ class _PendingDriverTileState extends State<_PendingDriverTile> {
                   ),
                 ),
                 Text(
-                  '$vehicleType â€¢ $city',
+                  '$vehicleType • $city',
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     color: AppColors.textGrey,
@@ -800,7 +833,7 @@ class _PendingHospitalTileState extends State<_PendingHospitalTile> {
   @override
   Widget build(BuildContext context) {
     final String name = widget.data['name'] as String? ?? 'Unknown';
-    final String city = widget.data['city'] as String? ?? 'â€“';
+    final String city = widget.data['city'] as String? ?? '–';
     final int beds = (widget.data['beds'] as num?)?.toInt() ?? 0;
 
     return Container(
@@ -843,7 +876,7 @@ class _PendingHospitalTileState extends State<_PendingHospitalTile> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '$city  â€¢  $beds beds',
+                  '$city  •  $beds beds',
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     color: AppColors.textGrey,

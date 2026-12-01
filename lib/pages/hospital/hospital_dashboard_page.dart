@@ -49,20 +49,27 @@ class _HospitalDashboardPageState extends State<HospitalDashboardPage> {
 
   Future<void> _loadHospital() async {
     try {
-      final doc = await _service
-          .getHospitalForUser(FirebaseAuth.instance.currentUser!.uid);
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        if (mounted) setState(() => _loadError = 'Not signed in.');
+        return;
+      }
+      final doc = await _service.getHospitalForUser(uid);
+      if (!mounted) return;
       final data = doc.data() ?? {};
-      _hospitalId = doc.id;
-      _address.text = data['address']?.toString() ?? '';
-      _beds.text = '${(data['beds'] as num?)?.toInt() ?? 0}';
-      _services
-        ..clear()
-        ..addAll(List<String>.from(data['services'] as List? ?? const []));
-      _specialties
-        ..clear()
-        ..addAll(List<String>.from(data['diagnoses'] as List? ?? const []));
-      _latitude = (data['lat'] as num?)?.toDouble();
-      _longitude = (data['lon'] as num?)?.toDouble();
+      setState(() {
+        _hospitalId = doc.id;
+        _address.text = data['address']?.toString() ?? '';
+        _beds.text = '${(data['beds'] as num?)?.toInt() ?? 0}';
+        _services
+          ..clear()
+          ..addAll(List<String>.from(data['services'] as List? ?? const []));
+        _specialties
+          ..clear()
+          ..addAll(List<String>.from(data['diagnoses'] as List? ?? const []));
+        _latitude = (data['lat'] as num?)?.toDouble();
+        _longitude = (data['lon'] as num?)?.toDouble();
+      });
     } catch (e) {
       if (mounted) setState(() => _loadError = e.toString());
     } finally {
@@ -71,26 +78,37 @@ class _HospitalDashboardPageState extends State<HospitalDashboardPage> {
   }
 
   Future<void> _useCurrentLocation() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      _message('Turn on location services and try again.');
-      return;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) _message('Turn on location services and try again.');
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (!mounted) return;
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _message('Location permission is required to set the map location.');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _latitude = position.latitude;
+        _longitude = position.longitude;
+      });
+      _message('Current phone location selected. Save to publish it.');
+    } catch (error) {
+      if (mounted) {
+        _message('Could not get current location: $error');
+      }
     }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      _message('Location permission is required to set the map location.');
-      return;
-    }
-    final position = await Geolocator.getCurrentPosition();
-    if (!mounted) return;
-    setState(() {
-      _latitude = position.latitude;
-      _longitude = position.longitude;
-    });
-    _message('Current phone location selected. Save to publish it.');
   }
 
   Future<void> _save() async {
@@ -110,9 +128,9 @@ class _HospitalDashboardPageState extends State<HospitalDashboardPage> {
         latitude: _latitude,
         longitude: _longitude,
       );
-      _message('Hospital profile updated.');
+      if (mounted) _message('Hospital profile updated.');
     } catch (error) {
-      _message('Could not update the profile: $error');
+      if (mounted) _message('Could not update the profile: $error');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -233,11 +251,11 @@ class _HospitalDashboardPageState extends State<HospitalDashboardPage> {
           OutlinedButton.icon(
             onPressed: _useCurrentLocation,
             icon: const Icon(Icons.my_location_rounded),
-            label: Text(_latitude == null
+            label: Text(_latitude == null || _longitude == null
                 ? 'Use current phone location'
                 : 'Update using current phone location'),
           ),
-          if (_latitude != null)
+          if (_latitude != null && _longitude != null)
             Text('Location selected: ${_latitude!.toStringAsFixed(5)}, '
                 '${_longitude!.toStringAsFixed(5)}'),
           const SizedBox(height: 20),

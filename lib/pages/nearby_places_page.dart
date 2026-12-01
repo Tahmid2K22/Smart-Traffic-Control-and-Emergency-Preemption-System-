@@ -33,9 +33,11 @@ class NearbyPlacesPage extends StatefulWidget {
 
 class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
   late final PlacesApiService _placesApi;
+  GoogleMapController? _mapController;
   LatLng? _userLocation;
   bool _showMap = false;
   bool _loading = true;
+  int _scanGeneration = 0;
   List<NearbyPlaceResult> _places = const [];
   String? _error;
   _LocationSettingsTarget? _settingsTarget;
@@ -56,6 +58,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
 
   @override
   void dispose() {
+    _mapController = null;
     // Injected service owned by caller.
     if (widget.placesApi == null) _placesApi.dispose();
     super.dispose();
@@ -90,6 +93,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
   }
 
   Future<void> _scan() async {
+    final scanId = ++_scanGeneration;
     setState(() {
       _loading = true;
       _places = const [];
@@ -100,7 +104,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
     var locating = true;
     try {
       final position = await (widget.locate ?? _locate)();
-      if (!mounted) return;
+      if (!mounted || scanId != _scanGeneration) return;
       if (!position.latitude.isFinite ||
           !position.longitude.isFinite ||
           position.latitude.abs() > 90 ||
@@ -111,6 +115,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
       }
       final center = LatLng(position.latitude, position.longitude);
       setState(() => _userLocation = center);
+      _mapController?.animateCamera(CameraUpdate.newLatLng(center));
       locating = false;
       final fetched = await _placesApi.nearby(
         center: center,
@@ -119,7 +124,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
             : 'pharmacy',
         radiusMeters: PlacesApiService.nearbyRadiusMeters,
       );
-      if (!mounted) return;
+      if (!mounted || scanId != _scanGeneration) return;
       double distance(NearbyPlaceResult place) => Geolocator.distanceBetween(
         center.latitude,
         center.longitude,
@@ -157,6 +162,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
         }
       }
 
+      if (!mounted || scanId != _scanGeneration) return;
       final nearby =
           combined
               .where(
@@ -170,7 +176,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || scanId != _scanGeneration) return;
       String message;
       _LocationSettingsTarget? settings;
       if (error is _LocationFailure) {
@@ -287,7 +293,9 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => _callPlace(place.phone),
+                      onPressed: place.phone?.trim().isNotEmpty == true
+                          ? () => _callPlace(place.phone)
+                          : null,
                       icon: const Icon(Icons.call_rounded),
                       label: const Text('Call'),
                     ),
@@ -380,6 +388,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
     children: [
       GoogleMap(
         initialCameraPosition: CameraPosition(target: center, zoom: 11),
+        onMapCreated: (controller) => _mapController = controller,
         markers: _places
             .map(
               (place) => Marker(

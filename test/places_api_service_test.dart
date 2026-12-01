@@ -789,4 +789,25 @@ void main() {
       expect(detail?.isOpen, isNull);
     },
   );
+
+  test('native results preserve isOpen boolean when supplied', () async {
+    messenger.setMockMethodCallHandler(_channel, (_) async {
+      return {
+        'places': [
+          _native(id: 'open', name: 'Open Hospital', latitude: 23.7501)
+            ..['isOpen'] = true,
+          _native(id: 'closed', name: 'Closed Hospital', latitude: 23.7502)
+            ..['isOpen'] = false,
+        ],
+      };
+    });
+    final client = MockClient(
+      (_) async => fail('Native result expected'),
+    );
+    addTearDown(client.close);
+    final results = await _nearby(PlacesApiService(client: client));
+    expect(results.length, 2);
+    expect(results.first.isOpen, isTrue);
+    expect(results.last.isOpen, isFalse);
+  });
 }

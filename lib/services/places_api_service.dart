@@ -432,7 +432,7 @@ class PlacesApiService {
       name: data['name'] as String? ?? 'Unnamed place',
       address: data['address'] as String? ?? 'Address unavailable',
       location: LatLng(latitude, longitude),
-      isOpen: null,
+      isOpen: data['isOpen'] as bool?,
       types: (data['types'] as List<dynamic>? ?? const [])
           .whereType<String>()
           .toList(),

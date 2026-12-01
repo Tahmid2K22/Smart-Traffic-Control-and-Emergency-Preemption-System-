@@ -26,6 +26,7 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
   EmergencyServiceCategory? _selectedCategory;
   bool _loading = true;
   String? _error;
+  int _scanGeneration = 0;
 
   @override
   void initState() {
@@ -34,6 +35,7 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
   }
 
   Future<void> _scan() async {
+    final scanId = ++_scanGeneration;
     setState(() {
       _loading = true;
       _error = null;
@@ -47,9 +49,12 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
           'Turn on location services to find 999 services nearby.',
         );
       }
+      if (!mounted || scanId != _scanGeneration) return;
       var permission = await Geolocator.checkPermission();
+      if (!mounted || scanId != _scanGeneration) return;
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+        if (!mounted || scanId != _scanGeneration) return;
       }
       if (permission != LocationPermission.whileInUse &&
           permission != LocationPermission.always) {
@@ -59,6 +64,7 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
       }
 
       final cachedPosition = await Geolocator.getLastKnownPosition();
+      if (!mounted || scanId != _scanGeneration) return;
       List<EmergencyServiceLocation>? services;
       if (cachedPosition != null && _isValidPosition(cachedPosition)) {
         final cachedLocation = LatLng(
@@ -67,7 +73,8 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
         );
         setState(() => _userLocation = cachedLocation);
         services = await _directory.fetchActive();
-        _applyNearbyServices(cachedLocation, services);
+        if (!mounted || scanId != _scanGeneration) return;
+        _applyNearbyServices(cachedLocation, services, loading: true);
       }
 
       try {
@@ -77,6 +84,7 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
             timeLimit: Duration(seconds: 8),
           ),
         );
+        if (!mounted || scanId != _scanGeneration) return;
         if (!_isValidPosition(position)) {
           throw const _NearbyServiceFailure(
             'GPS returned an invalid location. Please retry outdoors.',
@@ -84,20 +92,29 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
         }
         final location = LatLng(position.latitude, position.longitude);
         services ??= await _directory.fetchActive();
-        if (!mounted) return;
+        if (!mounted || scanId != _scanGeneration) return;
         setState(() => _userLocation = location);
         _applyNearbyServices(location, services);
       } on TimeoutException {
         if (services == null) rethrow;
+        if (mounted && scanId == _scanGeneration) {
+          setState(() => _loading = false);
+        }
       } on _NearbyServiceFailure catch (error) {
         if (services == null) rethrow;
         debugPrint('Current location refresh failed: ${error.message}');
+        if (mounted && scanId == _scanGeneration) {
+          setState(() => _loading = false);
+        }
       } on Exception catch (error) {
         if (services == null) rethrow;
         debugPrint('Current location refresh failed: $error');
+        if (mounted && scanId == _scanGeneration) {
+          setState(() => _loading = false);
+        }
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || scanId != _scanGeneration) return;
       setState(() {
         _loading = false;
         _error = error is _NearbyServiceFailure
@@ -121,8 +138,9 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
 
   void _applyNearbyServices(
     LatLng center,
-    Iterable<EmergencyServiceLocation> services,
-  ) {
+    Iterable<EmergencyServiceLocation> services, {
+    bool loading = false,
+  }) {
     if (!mounted) return;
     setState(() {
       _userLocation = center;
@@ -130,7 +148,7 @@ class _EmergencyServicesPageState extends State<EmergencyServicesPage> {
         services: services,
         center: center,
       );
-      _loading = false;
+      _loading = loading;
       _error = null;
     });
   }

@@ -28,7 +28,7 @@ class _LoginPageState extends State<LoginPage> {
       final userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(
             email: _emailController.text.trim(),
-            password: _passwordController.text.trim(),
+            password: _passwordController.text,
           );
 
       // Fetch profile from Supabase, cache locally.

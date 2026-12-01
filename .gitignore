@@ -32,6 +32,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+image.png
+image1.png
+image2.png
 
 # Dependency and command/build output from Firebase Functions
 **/node_modules/

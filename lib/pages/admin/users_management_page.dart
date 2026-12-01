@@ -3,8 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:velocity_x/velocity_x.dart';
 
 import '../../constants/colors.dart';
+import '../../models/intersection_point.dart';
 import '../../models/user_profile.dart';
 import '../../services/admin_service.dart';
+import '../../services/intersection_service.dart';
 import '../../widgets/admin_record_details.dart';
 
 class UsersManagementPage extends StatefulWidget {
@@ -169,24 +171,24 @@ class _UserCardState extends State<_UserCard> {
   void _confirmDelete(BuildContext ctx) {
     showDialog(
       context: ctx,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Delete User',
           style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'Are you sure you want to delete "${widget.data['name'] ?? 'User'}"? This action cannot be undone.',
+          'Are you sure you want to delete "${_displayName()}"? This action cannot be undone.',
           style: GoogleFonts.poppins(fontSize: 14, color: AppColors.textGrey),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: Text('Cancel', style: GoogleFonts.poppins()),
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(ctx);
+              Navigator.pop(dialogCtx);
               _doAction(() => widget.adminService.deleteUser(widget.uid));
             },
             style: ElevatedButton.styleFrom(
@@ -203,96 +205,42 @@ class _UserCardState extends State<_UserCard> {
     );
   }
 
-  void _showMakeTrafficPoliceDialog(BuildContext ctx) {
-    final policeIdCtrl = TextEditingController(
-      text: widget.data['policeId']?.toString() ?? '',
-    );
-    final intersectionCtrl = TextEditingController(
-      text: widget.data['assignedIntersection']?.toString() ?? '',
-    );
-    final name = (widget.data['name'] ?? widget.data['fullName'] ?? 'User').toString();
+  String _displayName() {
+    final name = widget.data['name']?.toString().trim() ?? '';
+    if (name.isNotEmpty) return name;
+    final fullName = widget.data['fullName']?.toString().trim() ?? '';
+    return fullName.isNotEmpty ? fullName : 'User';
+  }
 
+  void _showMakeTrafficPoliceDialog(BuildContext ctx) {
+    final name = _displayName();
     showDialog(
       context: ctx,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.local_police_rounded, color: Color(0xFF2E7D32), size: 22),
-            ),
-            10.widthBox,
-            Expanded(
-              child: Text(
-                'Make Traffic Police',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 17),
-              ),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Assign Traffic Police role to "$name". This authorizes the user to communicate with and control ESP32 traffic light signals.',
-                style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textGrey),
-              ),
-              16.heightBox,
-              TextField(
-                controller: policeIdCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Police / Badge ID (optional)',
-                  hintText: 'e.g. TP-402',
-                  prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-              12.heightBox,
-              TextField(
-                controller: intersectionCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Assigned Intersection (optional)',
-                  hintText: 'e.g. Kakrail Crossing',
-                  prefixIcon: const Icon(Icons.traffic_outlined, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-            ],
+      builder: (_) => _MakeTrafficPoliceDialog(
+        uid: widget.uid,
+        name: name,
+        initialPoliceId: widget.data['policeId']?.toString() ?? '',
+        initialIntersection:
+            widget.data['assignedIntersection']?.toString() ?? '',
+        initialIntersectionId:
+            widget.data['assignedIntersectionId']?.toString() ?? '',
+        onAssign: ({
+          required String policeId,
+          required String assignedIntersection,
+          required String assignedIntersectionId,
+          double? latitude,
+          double? longitude,
+        }) => _doAction(
+          () => widget.adminService.makeTrafficPolice(
+            widget.uid,
+            name: name,
+            policeId: policeId,
+            assignedIntersection: assignedIntersection,
+            assignedIntersectionId: assignedIntersectionId,
+            intersectionLatitude: latitude,
+            intersectionLongitude: longitude,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: Text('Cancel', style: GoogleFonts.poppins(color: AppColors.textGrey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogCtx);
-              _doAction(() => widget.adminService.makeTrafficPolice(
-                widget.uid,
-                name: name,
-                policeId: policeIdCtrl.text.trim(),
-                assignedIntersection: intersectionCtrl.text.trim(),
-              ));
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2E7D32),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: Text('Assign Police Role', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-          ),
-        ],
       ),
     );
   }
@@ -303,7 +251,11 @@ class _UserCardState extends State<_UserCard> {
     final String role = (data['role'] as String? ?? 'user').toLowerCase();
     final bool isAdmin = role == 'admin';
     final bool isTrafficPolice = role == 'traffic_police';
-    final String name = data['name'] ?? data['fullName'] ?? 'Unknown';
+    final rawName = data['name']?.toString().trim() ?? '';
+    final rawFullName = data['fullName']?.toString().trim() ?? '';
+    final String name = rawName.isNotEmpty
+        ? rawName
+        : (rawFullName.isNotEmpty ? rawFullName : 'Unknown');
     final String email = data['email'] ?? 'Unknown';
     final String phone = data['phone'] ?? 'Unknown';
     final String city = data['city'] ?? 'Unknown';
@@ -516,11 +468,259 @@ class _UserCardState extends State<_UserCard> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(' ');
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
     if (parts.length >= 2) {
       return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     }
-    return name.substring(0, name.length >= 2 ? 2 : 1).toUpperCase();
+    final word = parts.first;
+    return word.substring(0, word.length >= 2 ? 2 : 1).toUpperCase();
+  }
+}
+
+class _MakeTrafficPoliceDialog extends StatefulWidget {
+  const _MakeTrafficPoliceDialog({
+    required this.uid,
+    required this.name,
+    required this.initialPoliceId,
+    required this.initialIntersection,
+    required this.initialIntersectionId,
+    required this.onAssign,
+  });
+
+  final String uid;
+  final String name;
+  final String initialPoliceId;
+  final String initialIntersection;
+  final String initialIntersectionId;
+  final void Function({
+    required String policeId,
+    required String assignedIntersection,
+    required String assignedIntersectionId,
+    double? latitude,
+    double? longitude,
+  }) onAssign;
+
+  @override
+  State<_MakeTrafficPoliceDialog> createState() =>
+      _MakeTrafficPoliceDialogState();
+}
+
+class _MakeTrafficPoliceDialogState extends State<_MakeTrafficPoliceDialog> {
+  late final TextEditingController _policeIdCtrl;
+  late final TextEditingController _intersectionCtrl;
+  late final Stream<List<IntersectionPoint>> _intersectionsStream;
+  String? _selectedIntersectionId;
+
+  @override
+  void initState() {
+    super.initState();
+    _policeIdCtrl = TextEditingController(text: widget.initialPoliceId);
+    _intersectionCtrl = TextEditingController(text: widget.initialIntersection);
+    _selectedIntersectionId = widget.initialIntersectionId.isNotEmpty
+        ? widget.initialIntersectionId
+        : null;
+    _intersectionsStream = IntersectionService().watchIntersections();
+  }
+
+  @override
+  void dispose() {
+    _policeIdCtrl.dispose();
+    _intersectionCtrl.dispose();
+    super.dispose();
+  }
+
+  IntersectionPoint? _findById(
+    List<IntersectionPoint> intersections,
+    String? id,
+  ) {
+    if (id == null) return null;
+    for (final point in intersections) {
+      if (point.id == id) return point;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<IntersectionPoint>>(
+      stream: _intersectionsStream,
+      builder: (context, snapshot) {
+        final intersections = (snapshot.data ?? const <IntersectionPoint>[])
+            .where((p) => p.isActive)
+            .toList();
+        if (_selectedIntersectionId != null &&
+            !intersections.any((p) => p.id == _selectedIntersectionId)) {
+          _selectedIntersectionId = null;
+        }
+        if (_selectedIntersectionId == null &&
+            widget.initialIntersection.isNotEmpty) {
+          final match = intersections.where(
+            (p) => p.matchesOfficer(
+              assignedIntersection: widget.initialIntersection,
+            ),
+          );
+          if (match.isNotEmpty) _selectedIntersectionId = match.first.id;
+        }
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.local_police_rounded,
+                  color: Color(0xFF2E7D32),
+                  size: 22,
+                ),
+              ),
+              10.widthBox,
+              Expanded(
+                child: Text(
+                  'Make Traffic Police',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 17,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Assign Traffic Police role to "${widget.name}". This authorizes the user to communicate with and control traffic light signals.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: AppColors.textGrey,
+                  ),
+                ),
+                16.heightBox,
+                TextField(
+                  controller: _policeIdCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Police / Badge ID (optional)',
+                    hintText: 'e.g. TP-402',
+                    prefixIcon: const Icon(Icons.badge_outlined, size: 20),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                12.heightBox,
+                if (intersections.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(_selectedIntersectionId),
+                    initialValue: _selectedIntersectionId,
+                    decoration: InputDecoration(
+                      labelText: 'Assigned Intersection',
+                      prefixIcon: const Icon(Icons.traffic_outlined, size: 20),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: [
+                      for (final point in intersections)
+                        DropdownMenuItem(
+                          value: point.id,
+                          child: Text(
+                            '${point.name} · ${point.city}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      setState(() => _selectedIntersectionId = value);
+                      final selected = _findById(intersections, value);
+                      if (selected != null) {
+                        _intersectionCtrl.text = selected.name;
+                      }
+                    },
+                  )
+                else
+                  TextField(
+                    controller: _intersectionCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Assigned Intersection (optional)',
+                      hintText: 'e.g. Royal Mor',
+                      prefixIcon: const Icon(Icons.traffic_outlined, size: 20),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(color: AppColors.textGrey),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final selected = _findById(
+                  intersections,
+                  _selectedIntersectionId,
+                );
+                Navigator.pop(context);
+                widget.onAssign(
+                  policeId: _policeIdCtrl.text.trim(),
+                  assignedIntersection:
+                      selected?.name ?? _intersectionCtrl.text.trim(),
+                  assignedIntersectionId: selected?.id ?? '',
+                  latitude: selected?.latitude,
+                  longitude: selected?.longitude,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2E7D32),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: Text(
+                'Assign Police Role',
+                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 

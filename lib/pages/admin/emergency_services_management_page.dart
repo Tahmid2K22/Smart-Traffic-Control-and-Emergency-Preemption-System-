@@ -424,7 +424,9 @@ class _EmergencyServiceFormDialogState
       value == null || value.trim().isEmpty ? 'This field is required.' : null;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
     title: Text(
       widget.service == null ? 'Add 999 service' : 'Edit 999 service',
     ),
@@ -554,5 +556,6 @@ class _EmergencyServiceFormDialogState
             : const Text('Save'),
       ),
     ],
+    ),
   );
 }

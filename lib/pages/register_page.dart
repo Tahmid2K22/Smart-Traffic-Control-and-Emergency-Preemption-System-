@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -33,6 +35,7 @@ class _RegisterPageState extends State<RegisterPage> {
   String? _selectedCity;
   String? _selectedVehicleType;
   XFile? _licenseImage;
+  Future<Uint8List>? _licenseBytesFuture;
   bool _licenseImageError = false;
   bool _isLoading = false;
 
@@ -145,6 +148,7 @@ class _RegisterPageState extends State<RegisterPage> {
       if (mounted && image != null) {
         setState(() {
           _licenseImage = image;
+          _licenseBytesFuture = image.readAsBytes();
           _licenseImageError = false;
         });
       }
@@ -336,7 +340,8 @@ class _RegisterPageState extends State<RegisterPage> {
           firstDate: DateTime(1900),
           lastDate: DateTime.now(),
         );
-        if (picked != null) setState(() => _birthDate = picked);
+        if (!mounted || picked == null) return;
+        setState(() => _birthDate = picked);
       },
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
@@ -365,6 +370,7 @@ class _RegisterPageState extends State<RegisterPage> {
           _selectedCity = null;
           _selectedVehicleType = null;
           _licenseImage = null;
+          _licenseBytesFuture = null;
           _licenseImageError = false;
         });
         _formKey.currentState?.reset();
@@ -457,10 +463,17 @@ class _RegisterPageState extends State<RegisterPage> {
                       Text(label, style: GoogleFonts.poppins(color: AppColors.textGrey)),
                     ],
                   )
-                : FutureBuilder(
-                    future: _licenseImage!.readAsBytes(),
+                : FutureBuilder<Uint8List>(
+                    future: _licenseBytesFuture ??= _licenseImage!.readAsBytes(),
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+                      if (snapshot.hasError) {
+                        return const Center(
+                          child: Text('Could not preview selected image.'),
+                        );
+                      }
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
                       return Image.memory(snapshot.data!, fit: BoxFit.cover);
                     },
                   ),

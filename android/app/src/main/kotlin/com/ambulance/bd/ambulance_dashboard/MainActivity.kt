@@ -59,16 +59,27 @@ class MainActivity : FlutterActivity() {
 			.addOnFailureListener { error -> result.error("AUTOCOMPLETE_FAILED", error.message, null) }
 	}
 
+	private val placeFields = listOf(
+		Place.Field.ID,
+		Place.Field.NAME,
+		Place.Field.ADDRESS,
+		Place.Field.LAT_LNG,
+		Place.Field.TYPES,
+		Place.Field.OPENING_HOURS,
+		Place.Field.CURRENT_OPENING_HOURS,
+		Place.Field.UTC_OFFSET,
+		Place.Field.NATIONAL_PHONE_NUMBER,
+		Place.Field.INTERNATIONAL_PHONE_NUMBER,
+	)
+
 	private fun details(placeId: String, result: MethodChannel.Result) {
-		val fields = listOf(Place.Field.ID, Place.Field.NAME, Place.Field.ADDRESS, Place.Field.LAT_LNG, Place.Field.TYPES, Place.Field.OPENING_HOURS)
-		placesClient.fetchPlace(FetchPlaceRequest.newInstance(placeId, fields))
+		placesClient.fetchPlace(FetchPlaceRequest.newInstance(placeId, placeFields))
 			.addOnSuccessListener { response -> result.success(placeMap(response.place)) }
 			.addOnFailureListener { error -> result.error("DETAILS_FAILED", error.message, null) }
 	}
 
 	private fun nearby(type: String, latitude: Double, longitude: Double, radiusMeters: Double, result: MethodChannel.Result) {
-		val fields = listOf(Place.Field.ID, Place.Field.NAME, Place.Field.ADDRESS, Place.Field.LAT_LNG, Place.Field.TYPES, Place.Field.OPENING_HOURS)
-		val request = SearchNearbyRequest.builder(CircularBounds.newInstance(LatLng(latitude, longitude), radiusMeters), fields)
+		val request = SearchNearbyRequest.builder(CircularBounds.newInstance(LatLng(latitude, longitude), radiusMeters), placeFields)
 			.setIncludedTypes(listOf(type))
 			.setRankPreference(SearchNearbyRequest.RankPreference.DISTANCE)
 			.setMaxResultCount(20)
@@ -85,5 +96,7 @@ class MainActivity : FlutterActivity() {
 		"latitude" to place.latLng?.latitude,
 		"longitude" to place.latLng?.longitude,
 		"types" to place.placeTypes,
+		"isOpen" to place.isOpen(),
+		"phone" to (place.nationalPhoneNumber ?: place.internationalPhoneNumber),
 	)
 }

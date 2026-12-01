@@ -14,9 +14,18 @@ import '../services/traffic_rtdb_service.dart';
 import '../services/traffic_service.dart';
 
 class SimpleTrafficPage extends StatefulWidget {
-  const SimpleTrafficPage({super.key, this.assignedIntersection});
+  const SimpleTrafficPage({
+    super.key,
+    this.assignedIntersection,
+    this.assignedIntersectionId,
+    this.intersectionLatitude,
+    this.intersectionLongitude,
+  });
 
   final String? assignedIntersection;
+  final String? assignedIntersectionId;
+  final double? intersectionLatitude;
+  final double? intersectionLongitude;
 
   @override
   State<SimpleTrafficPage> createState() => _SimpleTrafficPageState();
@@ -29,11 +38,13 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
 
   final _intersectionService = IntersectionService();
   final _trafficService = TrafficService();
+  final _mapController = MapController();
   IntersectionPoint? _selected;
   TrafficRtdbService? _service;
   StreamSubscription<TrafficRtdbState>? _sub;
   StreamSubscription<List<IntersectionPoint>>? _intersectionsSub;
   StreamSubscription<List<OfficerEscapeAlert>>? _alertsSub;
+  Timer? _freshnessTimer;
   List<IntersectionPoint> _intersections = const [];
   List<OfficerEscapeAlert> _activeAlerts = const [];
   final Set<String> _announcedAlertIds = <String>{};
@@ -51,25 +62,50 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
   @override
   void initState() {
     super.initState();
-    _selected = _resolveAssigned(null);
-    if (_selected != null) {
-      _service = TrafficRtdbService(intersectionId: _selected!.id);
-      _subscribe();
-    }
-    _intersectionsSub = _intersectionService.watchIntersections().listen((list) {
-      if (!mounted) return;
-      setState(() => _intersections = list);
-      if (_selected == null) {
-        final resolved = _resolveAssigned(list);
-        if (resolved != null) {
-          setState(() {
-            _selected = resolved;
-            _service = TrafficRtdbService(intersectionId: resolved.id);
-          });
-          _subscribe();
-        }
-      }
+    _freshnessTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) setState(() {});
     });
+    _intersectionsSub = _intersectionService.watchIntersections().listen(
+      (list) {
+        if (!mounted) return;
+        final activeList = list.where((p) => p.isActive).toList();
+        IntersectionPoint? nextSelected = _selected;
+        if (nextSelected != null) {
+          nextSelected = activeList
+              .where((p) => p.id == nextSelected!.id)
+              .firstOrNull;
+        }
+        nextSelected ??= _resolveAssigned(activeList);
+        final changedSelection = nextSelected?.id != _selected?.id;
+        setState(() {
+          _intersections = activeList;
+          _selected = nextSelected;
+          if (changedSelection) {
+            _state = const TrafficRtdbState(
+              mode: 'unknown',
+              phase: 'unknown',
+              lights: {},
+              priority: '',
+              updated: null,
+            );
+          }
+        });
+        if (changedSelection) {
+          if (nextSelected != null) {
+            _service = TrafficRtdbService(intersectionId: nextSelected.id);
+            _subscribe();
+            _moveMap(nextSelected);
+          } else {
+            unawaited(_sub?.cancel());
+            _sub = null;
+            _service = null;
+          }
+        }
+      },
+      onError: (Object error) {
+        if (mounted) _notice('Could not load intersections: $error');
+      },
+    );
     unawaited(_pushService.registerForCurrentUser());
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isNotEmpty) {
@@ -95,14 +131,37 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
   }
 
   IntersectionPoint? _resolveAssigned(List<IntersectionPoint>? list) {
-    final name = widget.assignedIntersection?.trim().toLowerCase();
     final candidates = list ?? _intersections;
-    if (name != null && name.isNotEmpty) {
-      for (final point in candidates) {
-        if (point.name.toLowerCase() == name || point.id == name) return point;
+    for (final point in candidates) {
+      try {
+        if (point.matchesOfficer(
+          intersectionId: widget.assignedIntersectionId,
+          assignedIntersection: widget.assignedIntersection,
+          latitude: widget.intersectionLatitude,
+          longitude: widget.intersectionLongitude,
+        )) {
+          return point;
+        }
+      } on ArgumentError {
+        // Ignore invalid legacy officer coordinates and continue matching.
+      }
+      final name = widget.assignedIntersection?.trim().toLowerCase();
+      if (name != null && name.isNotEmpty && point.id.toLowerCase() == name) {
+        return point;
       }
     }
     return null;
+  }
+
+  void _moveMap(IntersectionPoint point) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _mapController.move(LatLng(point.latitude, point.longitude), 16);
+      } catch (_) {
+        // MapController may not be attached yet on first build.
+      }
+    });
   }
 
   void _subscribe() {
@@ -128,14 +187,17 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
     });
     _service = TrafficRtdbService(intersectionId: point.id);
     _subscribe();
+    _moveMap(point);
   }
 
   @override
   void dispose() {
+    _freshnessTimer?.cancel();
     unawaited(_sub?.cancel());
     unawaited(_intersectionsSub?.cancel());
     unawaited(_alertsSub?.cancel());
     _pushService.dispose();
+    _mapController.dispose();
     _greenCtrl.dispose();
     _yellowCtrl.dispose();
     _redCtrl.dispose();
@@ -344,8 +406,11 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
         padding: const EdgeInsets.all(16),
         children: [
           _buildActiveAlertsSection(),
-          DropdownButtonFormField<IntersectionPoint>(
-            initialValue: _selected,
+          DropdownButtonFormField<String>(
+            key: ValueKey(_selected?.id),
+            initialValue: _intersections.any((p) => p.id == _selected?.id)
+                ? _selected?.id
+                : null,
             decoration: const InputDecoration(
               labelText: 'Intersection',
               border: OutlineInputBorder(),
@@ -354,11 +419,15 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
             items: [
               for (final point in _intersections)
                 DropdownMenuItem(
-                  value: point,
+                  value: point.id,
                   child: Text('${point.name} · ${point.city}'),
                 ),
             ],
-            onChanged: (point) => point == null ? null : _chooseIntersection(point),
+            onChanged: (id) {
+              if (id == null) return;
+              final point = _intersections.where((p) => p.id == id).firstOrNull;
+              if (point != null) _chooseIntersection(point);
+            },
           ),
           const SizedBox(height: 12),
 
@@ -367,6 +436,7 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
             child: SizedBox(
               height: 200,
               child: FlutterMap(
+                mapController: _mapController,
                 options: MapOptions(
                   initialCenter:
                       LatLng(_selected!.latitude, _selected!.longitude),
@@ -415,23 +485,22 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
             ],
           ),
 
-          SwitchListTile(
+          ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('AUTO mode'),
+            title: const Text('Signal mode: AUTO'),
             subtitle: Text(
               online
                   ? (_state.priority == 'ambulance'
                       ? 'Locked — ambulance priority active'
-                      : _state.mode == 'auto'
-                          ? 'Cycling N-E-S-W automatically'
-                          : 'MANUAL — lights change only on button clicks')
+                      : 'Cycling N-E-S-W automatically · tap a direction below to preempt')
                   : 'Offline — turn on the controller',
             ),
-            value: online && _state.mode == 'auto',
-            onChanged: online && !_sending && _state.priority != 'ambulance'
-                ? (auto) => _send(() => _service!.setMode(auto),
-                    auto ? 'AUTO' : 'MANUAL')
-                : null,
+            trailing: OutlinedButton(
+              onPressed: online && !_sending && _state.priority != 'ambulance'
+                  ? () => _send(() => _service!.setMode(false), 'ALL RED')
+                  : null,
+              child: const Text('ALL RED'),
+            ),
           ),
           const SizedBox(height: 8),
 
@@ -489,8 +558,7 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
 
           _Crossroad(
             lights: _state.lights,
-            manual:
-                _state.mode == 'manual' && _state.priority != 'ambulance',
+            manual: online && _state.priority != 'ambulance',
             onSet: _sending || !online || _state.priority == 'ambulance'
                 ? null
                 : (direction, color) => _send(
@@ -540,7 +608,9 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: (_sending || !online) ? null : _startAuto,
+                      onPressed: (_sending || !online || _state.priority == 'ambulance')
+                          ? null
+                          : _startAuto,
                       icon: const Icon(Icons.autorenew),
                       label: const Text('APPLY & START AUTO'),
                     ),

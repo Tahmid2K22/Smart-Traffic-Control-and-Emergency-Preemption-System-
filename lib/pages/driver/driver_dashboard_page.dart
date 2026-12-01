@@ -55,22 +55,34 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
   TrafficRtdbService? _preemptService;
   final _routeService = RouteService();
   List<IntersectionPoint> _intersections = const [];
+  StreamSubscription<List<IntersectionPoint>>? _intersectionsSub;
   final _intersectionService = IntersectionService();
   List<LatLng>? _routePoints;
   String? _routeRequestId;
+  bool _preemptInFlight = false;
+  final Set<String> _rejectedRequestIds = {};
 
   int _unreadCount = 0;
   StreamSubscription<List<ChatMessage>>? _chatSub;
   int _lastSeenMessageCount = 0;
+  int _latestMessageCount = 0;
   bool _chatOpen = false;
 
   @override
   void initState() {
     super.initState();
     _driver = widget.driver;
-    _intersectionService.watchIntersections().first.then((list) {
-      if (mounted) setState(() => _intersections = list);
-    });
+    _intersectionsSub = _intersectionService.watchIntersections().listen(
+      (list) {
+        if (!mounted) return;
+        setState(
+          () => _intersections = list.where((p) => p.isActive).toList(),
+        );
+      },
+      onError: (Object error) {
+        debugPrint('Intersection watch failed: $error');
+      },
+    );
     if (_driver.isOnline) {
       _startListening();
       _startLocationUpdates();
@@ -79,17 +91,38 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
 
   @override
   void dispose() {
-    _pendingSub?.cancel();
-    _activeSub?.cancel();
-    _locationSub?.cancel();
-    _countdownTimer?.cancel();
-    _chatSub?.cancel();
+    _stopDriverActivity();
+    _intersectionsSub?.cancel();
+    _routeService.dispose();
+    _mapSearchService.dispose();
     super.dispose();
   }
 
+  void _stopDriverActivity() {
+    _pendingSub?.cancel();
+    _pendingSub = null;
+    _activeSub?.cancel();
+    _activeSub = null;
+    _locationSub?.cancel();
+    _locationSub = null;
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    _chatSub?.cancel();
+    _chatSub = null;
+    _unreadCount = 0;
+    _lastSeenMessageCount = 0;
+    _latestMessageCount = 0;
+    _chatOpen = false;
+  }
 
   Future<void> _toggleOnline(bool value) async {
-    await RequestService.setOnlineStatus(driverId: _driver.id, isOnline: value);
+    try {
+      await RequestService.setOnlineStatus(driverId: _driver.id, isOnline: value);
+    } catch (error) {
+      if (mounted) _showSnack('Could not update availability: $error');
+      return;
+    }
+    if (!mounted) return;
     setState(
       () => _driver = DriverProfile(
         id: _driver.id,
@@ -109,73 +142,112 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
       _startListening();
       _startLocationUpdates();
     } else {
-      _pendingSub?.cancel();
-      _activeSub?.cancel();
-      _locationSub?.cancel();
-      TrafficService.releaseActiveEscape(EscapeReleaseSource.driver);
+      _stopDriverActivity();
+      unawaited(_releasePreempt());
+      unawaited(TrafficService.releaseActiveEscape(EscapeReleaseSource.driver));
       setState(() {
         _allPendingRequests = [];
         _pendingRequests = [];
         _activeRequest = null;
+        _routeRequestId = null;
+        _routePoints = null;
+        _preemptedAlong = null;
       });
     }
   }
 
-
   void _startListening() {
-    _pendingSub = RequestService.streamPendingRequests().listen((list) {
-      if (!mounted) return;
-      setState(() {
+    _pendingSub?.cancel();
+    _pendingSub = RequestService.streamPendingRequests().listen(
+      (list) {
+        if (!mounted) return;
         _allPendingRequests = list;
-        _pendingRequests = _nearbyRequests(list);
-      });
-      if (list.isNotEmpty && _countdownTimer == null) _startCountdown();
-    });
+        _syncPendingRequests();
+      },
+      onError: (Object error) {
+        debugPrint('Pending requests stream failed: $error');
+      },
+    );
 
-    _activeSub = RequestService.streamDriverActiveRequest(_driver.id)
-        .listen((req) {
-          if (!mounted) return;
-          final prevReq = _activeRequest;
-          setState(() => _activeRequest = req);
-          if (req?.id != prevReq?.id) {
-            if (req == null && prevReq != null) {
-              TrafficService.releaseActiveEscape(EscapeReleaseSource.driver);
-            }
-            _chatSub?.cancel();
-            _lastSeenMessageCount = 0;
-            _unreadCount = 0;
-            if (req != null) {
-              _prepareTrafficSignals(req);
-              _chatSub = RequestService.streamMessages(req.id).listen((msgs) {
+    _activeSub?.cancel();
+    _activeSub = RequestService.streamDriverActiveRequest(_driver.id).listen(
+      (req) {
+        if (!mounted) return;
+        final prevReq = _activeRequest;
+        setState(() => _activeRequest = req);
+        if (req?.id != prevReq?.id) {
+          if (req == null && prevReq != null) {
+            unawaited(_releasePreempt());
+            unawaited(
+              TrafficService.releaseActiveEscape(EscapeReleaseSource.driver),
+            );
+            _routeRequestId = null;
+            _routePoints = null;
+            _preemptedAlong = null;
+          }
+          _chatSub?.cancel();
+          _chatSub = null;
+          _lastSeenMessageCount = 0;
+          _latestMessageCount = 0;
+          _unreadCount = 0;
+          if (req != null) {
+            _prepareTrafficSignals(req);
+            _chatSub = RequestService.streamMessages(req.id).listen(
+              (msgs) {
+                _latestMessageCount = msgs.length;
                 // While ChatPage is open the messages count as seen; only
                 // count unread when the dashboard itself is visible.
-                if (!mounted || _chatOpen) return;
-                setState(
-                  () => _unreadCount = msgs.length - _lastSeenMessageCount < 0
-                      ? 0
-                      : msgs.length - _lastSeenMessageCount,
-                );
-              });
-            }
+                if (!mounted) return;
+                if (_chatOpen) {
+                  _lastSeenMessageCount = msgs.length;
+                  if (_unreadCount != 0) setState(() => _unreadCount = 0);
+                  return;
+                }
+                final unread = math.max(0, msgs.length - _lastSeenMessageCount);
+                if (unread != _unreadCount) {
+                  setState(() => _unreadCount = unread);
+                }
+              },
+              onError: (Object error) {
+                debugPrint('Driver chat stream failed: $error');
+              },
+            );
           }
-        });
+        }
+      },
+      onError: (Object error) {
+        debugPrint('Driver active request stream failed: $error');
+      },
+    );
   }
 
   List<AmbulanceRequest> _nearbyRequests(List<AmbulanceRequest> requests) {
     final position = _latestPosition;
-    if (position == null) return requests;
-    return requests
-        .where(
-          (request) =>
-              RequestService.distanceKm(
-                fromLat: position.latitude,
-                fromLng: position.longitude,
-                toLat: request.pickupLat,
-                toLng: request.pickupLng,
-              ) <=
-              RequestService.dispatchRadiusKm(request.createdAt),
-        )
-        .toList();
+    return requests.where((request) {
+      if (_rejectedRequestIds.contains(request.id)) return false;
+      if (position == null) return true;
+      return RequestService.distanceKm(
+            fromLat: position.latitude,
+            fromLng: position.longitude,
+            toLat: request.pickupLat,
+            toLng: request.pickupLng,
+          ) <=
+          RequestService.dispatchRadiusKm(request.createdAt);
+    }).toList();
+  }
+
+  void _syncPendingRequests() {
+    final filtered = _nearbyRequests(_allPendingRequests);
+    final prevHeadId =
+        _pendingRequests.isNotEmpty ? _pendingRequests.first.id : null;
+    final nextHeadId = filtered.isNotEmpty ? filtered.first.id : null;
+    setState(() => _pendingRequests = filtered);
+    if (filtered.isEmpty) {
+      _countdownTimer?.cancel();
+      _countdownTimer = null;
+    } else if (_countdownTimer == null || prevHeadId != nextHeadId) {
+      _startCountdown();
+    }
   }
 
   Future<void> _prepareTrafficSignals(AmbulanceRequest request) async {
@@ -218,20 +290,24 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
         t.cancel();
         _countdownTimer = null;
         if (_pendingRequests.isNotEmpty) {
-          setState(() => _pendingRequests = _pendingRequests.sublist(1));
-          if (_pendingRequests.isNotEmpty) _startCountdown();
+          _rejectedRequestIds.add(_pendingRequests.first.id);
         }
+        _syncPendingRequests();
       }
     });
   }
 
 
   Future<void> _startLocationUpdates() async {
+    await _locationSub?.cancel();
+    _locationSub = null;
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return;
+    if (!mounted || !_driver.isOnline || !serviceEnabled) return;
     var permission = await Geolocator.checkPermission();
+    if (!mounted || !_driver.isOnline) return;
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
+      if (!mounted || !_driver.isOnline) return;
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
@@ -244,43 +320,57 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
             accuracy: LocationAccuracy.high,
             distanceFilter: 20,
           ),
-        ).listen((pos) {
-          _latestPosition = pos;
-          if (mounted) {
-            setState(
-              () => _pendingRequests = _nearbyRequests(_allPendingRequests),
+        ).listen(
+          (pos) {
+            if (!mounted || !_driver.isOnline) return;
+            _latestPosition = pos;
+            _syncPendingRequests();
+            RequestService.updateDriverLocation(
+              driverId: _driver.id,
+              lat: pos.latitude,
+              lng: pos.longitude,
+              currentRequestId: _driver.currentRequestId,
             );
-          }
-          RequestService.updateDriverLocation(
-            driverId: _driver.id,
-            lat: pos.latitude,
-            lng: pos.longitude,
-            currentRequestId: _driver.currentRequestId,
-          );
-          final activeRequest = _activeRequest;
-          if (activeRequest != null) {
-            _trafficService.updateDispatchLocation(
-              dispatchId: activeRequest.id,
-              driverUid: FirebaseAuth.instance.currentUser?.uid ?? '',
-              position: pos,
-            );
-          }
-          unawaited(_checkEmergencyPreempt(pos));
-        });
+            final activeRequest = _activeRequest;
+            if (activeRequest != null) {
+              _trafficService.updateDispatchLocation(
+                dispatchId: activeRequest.id,
+                driverUid: FirebaseAuth.instance.currentUser?.uid ?? '',
+                position: pos,
+              );
+            }
+            unawaited(_checkEmergencyPreempt(pos));
+          },
+          onError: (Object error) {
+            debugPrint('Driver location stream failed: $error');
+          },
+        );
   }
 
+  bool _isTripActive(AmbulanceRequest? req) {
+    if (req == null) return false;
+    return req.status == RequestStatus.accepted ||
+        req.status == RequestStatus.enRoute ||
+        req.status == RequestStatus.arrived;
+  }
 
   Future<void> _checkEmergencyPreempt(Position pos) async {
-    if (TrafficService.activeEscape.value != null) return;
-    if (!_emergencyArmed || _activeRequest == null) {
-      if (_preemptSent) await _releasePreempt();
-      return;
-    }
-    final route = _routePoints;
-    if (route != null && route.length >= 2) {
-      await _checkPreemptAlongRoute(route, pos);
-    } else {
-      await _checkPreemptByRadius(pos);
+    if (_preemptInFlight) return;
+    _preemptInFlight = true;
+    try {
+      if (TrafficService.activeEscape.value != null) return;
+      if (!_emergencyArmed || !_isTripActive(_activeRequest)) {
+        if (_preemptSent) await _releasePreempt();
+        return;
+      }
+      final route = _routePoints;
+      if (route != null && route.length >= 2) {
+        await _checkPreemptAlongRoute(route, pos);
+      } else {
+        await _checkPreemptByRadius(pos);
+      }
+    } finally {
+      _preemptInFlight = false;
     }
   }
 
@@ -297,6 +387,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
     var bestRemaining = double.infinity;
     var bestAlong = 0.0;
     for (final point in _intersections) {
+      if (!point.isActive) continue;
       final at = RouteService.locate(
         route: route,
         position: LatLng(point.latitude, point.longitude),
@@ -340,6 +431,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
     IntersectionPoint? nearest;
     var best = double.infinity;
     for (final point in _intersections) {
+      if (!point.isActive) continue;
       final d = point.distanceFrom(pos.latitude, pos.longitude);
       if (d < best) {
         best = d;
@@ -457,12 +549,8 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
   void _rejectRequest(AmbulanceRequest request) {
     _countdownTimer?.cancel();
     _countdownTimer = null;
-    setState(() {
-      _pendingRequests = _pendingRequests
-          .where((r) => r.id != request.id)
-          .toList();
-    });
-    if (_pendingRequests.isNotEmpty) _startCountdown();
+    _rejectedRequestIds.add(request.id);
+    _syncPendingRequests();
   }
 
   void _showSnack(String msg) => ScaffoldMessenger.of(context).showSnackBar(
@@ -670,13 +758,20 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.pop(ctx);
-                    RequestService.setOnlineStatus(
-                      driverId: _driver.id,
-                      isOnline: false,
+                    _stopDriverActivity();
+                    await _releasePreempt();
+                    await TrafficService.releaseActiveEscape(
+                      EscapeReleaseSource.driver,
                     );
-                    FirebaseAuth.instance.signOut();
+                    try {
+                      await RequestService.setOnlineStatus(
+                        driverId: _driver.id,
+                        isOnline: false,
+                      );
+                    } catch (_) {}
+                    await FirebaseAuth.instance.signOut();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -1000,12 +1095,11 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: () {
-                          setState(
-                            () => _lastSeenMessageCount =
-                                _lastSeenMessageCount + _unreadCount,
-                          );
-                          setState(() => _unreadCount = 0);
-                          setState(() => _chatOpen = true);
+                          setState(() {
+                            _lastSeenMessageCount = _latestMessageCount;
+                            _unreadCount = 0;
+                            _chatOpen = true;
+                          });
                           Navigator.of(context)
                               .push(
                                 MaterialPageRoute<void>(
@@ -1021,6 +1115,7 @@ class _DriverDashboardPageState extends State<DriverDashboardPage> {
                                 if (mounted) {
                                   setState(() {
                                     _chatOpen = false;
+                                    _lastSeenMessageCount = _latestMessageCount;
                                     _unreadCount = 0;
                                   });
                                 }

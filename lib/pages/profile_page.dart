@@ -122,9 +122,6 @@ class _ProfilePageState extends State<ProfilePage> {
       _phone = phone;
       _city = city?.isNotEmpty == true ? city : null;
       _loaded = true;
-      _nameCtrl.text = _name;
-      _emailCtrl.text = _email;
-      _phoneCtrl.text = _phone;
     });
   }
 
@@ -421,11 +418,7 @@ class _ProfilePageState extends State<ProfilePage> {
             width: double.infinity,
             height: 52,
             child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const HospitalRegisterPage(),
-                ),
-              ),
+              onPressed: () => _openHospitalRegistration(context),
               icon: const Icon(Icons.local_hospital_rounded, size: 18),
               label: Text(
                 'Request for registering a hospital',
@@ -473,13 +466,51 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
 
+  Future<void> _openHospitalRegistration(BuildContext context) async {
+    if (FirebaseAuth.instance.currentUser != null) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Switch to hospital registration?'),
+          content: const Text(
+            'Registering a hospital creates a separate hospital account and will sign you out of your current account.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !context.mounted) return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const HospitalRegisterPage()),
+    );
+  }
+
   void _showUpdateDialog(BuildContext context) {
 
     // Prefill raw values; placeholders are display-only.
     _nameCtrl.text = _name;
     _emailCtrl.text = _email;
     _phoneCtrl.text = _phone;
-    String? tempCity = _city;
+    String? tempCity = _city?.trim().isNotEmpty == true ? _city!.trim() : null;
+    if (tempCity != null && !bdDistricts.contains(tempCity)) {
+      final matched = bdDistricts.where(
+        (d) => d.toLowerCase() == tempCity!.toLowerCase(),
+      );
+      if (matched.isNotEmpty) tempCity = matched.first;
+    }
+    final cityOptions = [
+      if (tempCity != null && !bdDistricts.contains(tempCity)) tempCity,
+      ...bdDistricts,
+    ];
     bool saving = false;
 
     showModalBottomSheet(
@@ -562,7 +593,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         value: '',
                         child: Text('Not set'),
                       ),
-                      ...bdDistricts.map((String district) {
+                      ...cityOptions.map((String district) {
                         return DropdownMenuItem<String>(
                           value: district,
                           child: Text(
@@ -786,16 +817,18 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     }
 
+    final committedEmail = emailVerificationSent ? _email : email;
+
     // Remote writes succeeded; commit locally.
     await _cache('userName', name);
-    await _cache('userEmail', email);
+    await _cache('userEmail', committedEmail);
     await _cache('userPhone', phone);
     await _cache('userCity', newCity ?? '');
 
     if (mounted) {
       setState(() {
         _name = name;
-        _email = email;
+        _email = committedEmail;
         _phone = phone;
         _city = newCity;
         _loaded = true;
@@ -847,7 +880,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showLogoutDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
         content: Column(
@@ -892,7 +925,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pop(dialogCtx),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.textGrey,
                     side: const BorderSide(color: AppColors.cardBorder),
@@ -916,7 +949,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   onPressed: () async {
                     final navigator = Navigator.of(context);
                     final messenger = ScaffoldMessenger.of(context);
-                    navigator.pop();
+                    Navigator.of(dialogCtx).pop();
                     try {
                       await FirebaseAuth.instance.signOut();
                     } catch (e) {

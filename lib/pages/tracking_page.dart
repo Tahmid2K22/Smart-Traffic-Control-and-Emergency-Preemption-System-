@@ -35,13 +35,16 @@ class _TrackingPageState extends State<TrackingPage> {
   StreamSubscription<int>? _nearbyDriversSub;
   Timer? _locationRefreshTimer;
   Timer? _pendingTimeoutTimer;
+  Timer? _terminalPopTimer;
   GoogleMapController? _mapController;
   final _mapSearchService = MapSearchService();
   Set<Polyline> _routePolylines = const {};
+  String? _routeLoadedForId;
   int _nearbyDriverCount = 0;
   bool _updatingStatus = false;
   bool _noDriverAvailable = false;
   bool _expiringPendingRequest = false;
+  bool _terminalPopScheduled = false;
 
   static const _defaultCenter = LatLng(22.8996, 89.5023);
 
@@ -49,49 +52,84 @@ class _TrackingPageState extends State<TrackingPage> {
   void initState() {
     super.initState();
     RequestService.expireStalePendingRequests();
-    _sub = RequestService.streamRequest(widget.requestId).listen((req) {
-      if (!mounted) return;
-      final routeChanged = req != null && req.id != _request?.id;
-      final dispatchChanged =
-          req != null &&
-          (req.id != _request?.id ||
-              req.status != _request?.status ||
-              req.driverId != _request?.driverId);
-      setState(() => _request = req);
-      _syncPendingTimeout(req);
-      if (routeChanged) _loadRoute(req);
-      if (dispatchChanged) {
-        _watchNearbyDrivers(req);
-        _animateToRelevantPin();
-      }
-
-      if (req?.status == RequestStatus.completed ||
-          req?.status == RequestStatus.cancelled) {
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-            Navigator.of(context).pop();
-          }
-        });
-      }
-    });
+    _sub = RequestService.streamRequest(widget.requestId).listen(
+      _handleRequestUpdate,
+      onError: (Object error) {
+        debugPrint('Tracking stream failed: $error');
+      },
+    );
     _locationRefreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       _refreshRequest();
+    });
+  }
+
+  void _handleRequestUpdate(AmbulanceRequest? req) {
+    if (!mounted) return;
+    final dispatchChanged =
+        req != null &&
+        (req.id != _request?.id ||
+            req.status != _request?.status ||
+            req.driverId != _request?.driverId);
+    setState(() => _request = req);
+    _syncPendingTimeout(req);
+
+    if (req == null) return;
+
+    if (widget.isDriver &&
+        (req.status == RequestStatus.pending ||
+            (widget.driverId != null &&
+                req.driverId != null &&
+                req.driverId != widget.driverId))) {
+      _stopLiveTracking();
+      _scheduleAutoPop();
+      return;
+    }
+
+    if (req.status == RequestStatus.completed ||
+        req.status == RequestStatus.cancelled) {
+      _stopLiveTracking();
+      _scheduleAutoPop(delay: const Duration(seconds: 2));
+      return;
+    }
+
+    if (_routeLoadedForId != req.id) _loadRoute(req);
+    if (dispatchChanged) {
+      _watchNearbyDrivers(req);
+      _animateToRelevantPin();
+    }
+  }
+
+  void _stopLiveTracking() {
+    _locationRefreshTimer?.cancel();
+    _locationRefreshTimer = null;
+    _pendingTimeoutTimer?.cancel();
+    _pendingTimeoutTimer = null;
+    _nearbyDriversSub?.cancel();
+    _nearbyDriversSub = null;
+    _sub?.cancel();
+    _sub = null;
+  }
+
+  void _scheduleAutoPop({Duration delay = Duration.zero}) {
+    if (_terminalPopScheduled) return;
+    _terminalPopScheduled = true;
+    _terminalPopTimer?.cancel();
+    _terminalPopTimer = Timer(delay, () {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
     });
   }
 
   Future<void> _refreshRequest() async {
     // The pending-request sweep runs on open and on stream events; the 3 s
     // tick only re-reads this request (and the driver's live position).
-    final request = await RequestService.getRequest(widget.requestId);
-    if (!mounted || request == null) return;
-    final dispatchChanged =
-        request.status != _request?.status ||
-        request.driverId != _request?.driverId;
-    setState(() => _request = request);
-    _syncPendingTimeout(request);
-    if (dispatchChanged) {
-      _watchNearbyDrivers(request);
-      _animateToRelevantPin();
+    try {
+      final request = await RequestService.getRequest(widget.requestId);
+      if (!mounted || request == null) return;
+      _handleRequestUpdate(request);
+    } catch (error) {
+      debugPrint('Tracking refresh failed: $error');
     }
   }
 
@@ -143,12 +181,18 @@ class _TrackingPageState extends State<TrackingPage> {
           pickupLat: request.pickupLat,
           pickupLng: request.pickupLng,
           requestedAt: request.createdAt,
-        ).listen((count) {
-          if (mounted) setState(() => _nearbyDriverCount = count);
-        });
+        ).listen(
+          (count) {
+            if (mounted) setState(() => _nearbyDriverCount = count);
+          },
+          onError: (Object error) {
+            debugPrint('Nearby drivers stream failed: $error');
+          },
+        );
   }
 
   Future<void> _loadRoute(AmbulanceRequest request) async {
+    _routeLoadedForId = request.id;
     try {
       final route = await _mapSearchService.getDrivingRoute(
         start: LatLng(request.pickupLat, request.pickupLng),
@@ -166,16 +210,18 @@ class _TrackingPageState extends State<TrackingPage> {
         };
       });
     } on Exception catch (error) {
+      if (_routeLoadedForId == request.id) {
+        _routeLoadedForId = null;
+      }
       debugPrint('Active route loading failed: $error');
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
-    _nearbyDriversSub?.cancel();
-    _locationRefreshTimer?.cancel();
-    _pendingTimeoutTimer?.cancel();
+    _stopLiveTracking();
+    _terminalPopTimer?.cancel();
+    _mapController = null;
     _mapSearchService.dispose();
     super.dispose();
   }
@@ -185,7 +231,9 @@ class _TrackingPageState extends State<TrackingPage> {
     if (req == null || _mapController == null) return;
     LatLng? target;
     if (widget.isDriver) {
-      target = LatLng(req.pickupLat, req.pickupLng);
+      target = req.status == RequestStatus.arrived
+          ? LatLng(req.destinationLat, req.destinationLng)
+          : LatLng(req.pickupLat, req.pickupLng);
     } else if (req.driverLat != null && req.driverLng != null) {
       target = LatLng(req.driverLat!, req.driverLng!);
     }
@@ -204,6 +252,10 @@ class _TrackingPageState extends State<TrackingPage> {
         request.id,
         driverId: widget.isDriver ? widget.driverId : null,
       );
+      if (widget.isDriver && mounted) {
+        _stopLiveTracking();
+        _scheduleAutoPop();
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -501,28 +553,43 @@ class _StatusInfo extends StatelessWidget {
         ),
         if (isDriver && req.status != RequestStatus.pending) ...[
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () async {
-                final opened =
-                    await DeepLinkNavigationService.startGoogleNavigation(
-                      destinationLatitude: req.destinationLat,
-                      destinationLongitude: req.destinationLng,
-                    );
-                if (!opened && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Google Maps is not available on this device.',
-                      ),
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(Icons.navigation_rounded),
-              label: const Text('Start Google Maps navigation'),
-            ),
+          Builder(
+            builder: (context) {
+              final navigateToDestination = req.status == RequestStatus.arrived;
+              final navLat = navigateToDestination
+                  ? req.destinationLat
+                  : req.pickupLat;
+              final navLng = navigateToDestination
+                  ? req.destinationLng
+                  : req.pickupLng;
+              return SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    final opened =
+                        await DeepLinkNavigationService.startGoogleNavigation(
+                          destinationLatitude: navLat,
+                          destinationLongitude: navLng,
+                        );
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Google Maps is not available on this device.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.navigation_rounded),
+                  label: Text(
+                    navigateToDestination
+                        ? 'Navigate to destination'
+                        : 'Navigate to pickup',
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 8),
           SizedBox(

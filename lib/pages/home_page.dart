@@ -45,6 +45,7 @@ class _HomePageState extends State<HomePage> {
   bool _loadingProfile = true;
   bool _isSearching = false;
   Timer? _searchDebounce;
+  int _searchGeneration = 0;
   List<MapSearchSuggestion> _searchSuggestions = [];
 
   @override
@@ -164,10 +165,46 @@ class _HomePageState extends State<HomePage> {
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
 
-  void _openProtected(WidgetBuilder builder) {
-    Navigator.of(context).push(
+  Future<void> _openProtected(WidgetBuilder builder) {
+    return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: widget.isGuest ? (_) => const LoginPage() : builder,
+      ),
+    );
+  }
+
+  Future<void> _openHospitalRegistration() async {
+    User? user;
+    if (!widget.isGuest) {
+      try {
+        user = FirebaseAuth.instance.currentUser;
+      } catch (_) {}
+    }
+    if (user != null) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Register a hospital?'),
+          content: const Text(
+            'You are currently signed in. Hospital registration creates a separate hospital portal account. Continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const HospitalRegisterPage(),
       ),
     );
   }
@@ -183,6 +220,7 @@ class _HomePageState extends State<HomePage> {
   void _onSearchQueryChanged(String query) {
     setState(() => _query = query);
     _searchDebounce?.cancel();
+    final generation = ++_searchGeneration;
     final trimmed = query.trim();
     if (trimmed.length < 2) {
       setState(() {
@@ -192,18 +230,22 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
-      if (!mounted) return;
+      if (!mounted || generation != _searchGeneration) return;
       setState(() => _isSearching = true);
       try {
         final suggestions = await _mapSearchService.search(trimmed);
-        if (mounted && _query.trim() == trimmed) {
+        if (mounted &&
+            generation == _searchGeneration &&
+            _query.trim() == trimmed) {
           setState(() {
             _searchSuggestions = suggestions;
             _isSearching = false;
           });
         }
       } catch (_) {
-        if (mounted) setState(() => _isSearching = false);
+        if (mounted && generation == _searchGeneration) {
+          setState(() => _isSearching = false);
+        }
       }
     });
   }
@@ -310,7 +352,10 @@ class _HomePageState extends State<HomePage> {
             count: _unreadNotifications,
             child: IconButton(
               tooltip: 'Notifications',
-              onPressed: () => _openProtected((_) => const NotificationsPage()),
+              onPressed: () async {
+                await _openProtected((_) => const NotificationsPage());
+                if (mounted) unawaited(_loadDashboardData());
+              },
               icon: const Icon(
                 Icons.notifications_none_rounded,
                 color: AppColors.textDark,
@@ -421,9 +466,18 @@ class _HomePageState extends State<HomePage> {
                     style: const TextStyle(fontSize: 12),
                   ),
                   onTap: () {
+                    final destinationName = item.subtitle.isNotEmpty
+                        ? item.subtitle
+                        : item.title;
+                    final destinationLocation = item.suggestion?.location;
                     _searchController.text = item.title;
                     setState(() => _query = '');
-                    _openProtected((_) => const AmbulanceBookingScreen());
+                    _openProtected(
+                      (_) => AmbulanceBookingScreen(
+                        initialDestinationName: destinationName,
+                        initialDestinationLocation: destinationLocation,
+                      ),
+                    );
                   },
                 );
               }),
@@ -757,11 +811,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const HospitalRegisterPage(),
-            ),
-          ),
+          onTap: _openHospitalRegistration,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: const EdgeInsets.all(18),

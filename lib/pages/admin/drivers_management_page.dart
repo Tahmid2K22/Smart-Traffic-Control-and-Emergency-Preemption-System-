@@ -182,7 +182,7 @@ class _DriverCardState extends State<_DriverCard> {
   void _confirmDelete(BuildContext ctx) {
     showDialog(
       context: ctx,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Delete Driver',
@@ -194,12 +194,12 @@ class _DriverCardState extends State<_DriverCard> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: Text('Cancel', style: GoogleFonts.poppins()),
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(ctx);
+              Navigator.pop(dialogCtx);
               _doAction(() => widget.adminService.deleteUser(
                     widget.uid,
                     name: (widget.data['name'] as String?) ?? '',

@@ -480,12 +480,16 @@ class _IntersectionSearchPageState extends State<IntersectionSearchPage>
                           : 'No intersections match your search.',
                     );
                   }
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, index) => const SizedBox(height: 12),
-                    itemBuilder: (_, index) =>
-                        _buildIntersection(filtered[index]),
+                  return ValueListenableBuilder<ActiveEscape?>(
+                    valueListenable: TrafficService.activeEscape,
+                    builder: (context, _, _) => ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, index) =>
+                          const SizedBox(height: 12),
+                      itemBuilder: (_, index) =>
+                          _buildIntersection(filtered[index]),
+                    ),
                   );
                 },
               ),

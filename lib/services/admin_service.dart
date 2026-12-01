@@ -66,14 +66,22 @@ class AdminService {
     String name = '',
     String policeId = '',
     String assignedIntersection = '',
+    String assignedIntersectionId = '',
+    double? intersectionLatitude,
+    double? intersectionLongitude,
   }) async {
     await UserService.instance.update(uid, {
       'role': 'traffic_police',
       'is_verified': true,
       'verification_status': 'APPROVED',
+      'is_active': true,
       if (policeId.isNotEmpty) 'police_id': policeId,
       if (assignedIntersection.isNotEmpty)
         'assigned_intersection': assignedIntersection,
+      if (assignedIntersectionId.isNotEmpty)
+        'assigned_intersection_id': assignedIntersectionId,
+      'intersection_lat': ?intersectionLatitude,
+      'intersection_lng': ?intersectionLongitude,
     });
     await _writeLog(
       action: 'make_traffic_police',
@@ -88,6 +96,12 @@ class AdminService {
       'role': 'user',
       'is_verified': false,
       'verification_status': 'NONE',
+      'is_active': false,
+      'police_id': null,
+      'assigned_intersection': null,
+      'assigned_intersection_id': null,
+      'intersection_lat': null,
+      'intersection_lng': null,
     });
     await _writeLog(
       action: 'remove_traffic_police',

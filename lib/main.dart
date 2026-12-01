@@ -262,6 +262,9 @@ class _ProfileGateState extends State<_ProfileGate> {
       }
       return SimpleTrafficPage(
         assignedIntersection: profile.assignedIntersection,
+        assignedIntersectionId: profile.assignedIntersectionId,
+        intersectionLatitude: profile.intersectionLatitude,
+        intersectionLongitude: profile.intersectionLongitude,
       );
     }
     if (profile.isDriver) {

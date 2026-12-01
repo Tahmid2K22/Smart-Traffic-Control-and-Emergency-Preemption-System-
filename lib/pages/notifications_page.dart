@@ -1,34 +1,98 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/colors.dart';
 
-class NotificationsPage extends StatelessWidget {
+class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
 
   @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  final Set<String> _markedReadIds = {};
+  String? _uid;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _stream;
+
+  @override
+  void initState() {
+    super.initState();
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {}
+    if (user != null) {
+      _uid = user.uid;
+      _stream = FirebaseFirestore.instance
+          .collection('notifications')
+          .where('userId', isEqualTo: user.uid)
+          .orderBy('createdAt', descending: true)
+          .limit(50)
+          .snapshots();
+    }
+  }
+
+  void _markUnreadAsRead(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final unreadDocs = docs.where((doc) {
+      if (_markedReadIds.contains(doc.id)) return false;
+      return doc.data()['read'] == false;
+    }).toList();
+    if (unreadDocs.isEmpty) return;
+
+    final batch = FirebaseFirestore.instance.batch();
+    for (final doc in unreadDocs) {
+      _markedReadIds.add(doc.id);
+      batch.update(doc.reference, {'read': true});
+    }
+    unawaited(
+      batch.commit().catchError((Object error) {
+        debugPrint('Failed to mark notifications read: $error');
+      }),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return const _EmptyNotifications();
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Notifications'), backgroundColor: Colors.transparent, elevation: 0),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('notifications').where('userId', isEqualTo: user.uid).orderBy('createdAt', descending: true).limit(50).snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return const _EmptyNotifications(message: 'Notifications are temporarily unavailable.');
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
-          final documents = snapshot.data!.docs;
-          if (documents.isEmpty) return const _EmptyNotifications();
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            itemCount: documents.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) => _NotificationCard(data: documents[index].data()),
-          );
-        },
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
+      body: _uid == null || _stream == null
+          ? const _EmptyNotifications()
+          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _stream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const _EmptyNotifications(
+                    message: 'Notifications are temporarily unavailable.',
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  );
+                }
+                final documents = snapshot.data!.docs;
+                if (documents.isEmpty) return const _EmptyNotifications();
+                _markUnreadAsRead(documents);
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  itemCount: documents.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) =>
+                      _NotificationCard(data: documents[index].data()),
+                );
+              },
+            ),
     );
   }
 }

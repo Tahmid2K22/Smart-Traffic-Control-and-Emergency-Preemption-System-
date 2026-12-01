@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -31,12 +32,14 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<List<ChatMessage>>? _sub;
+  StreamSubscription<AmbulanceRequest?>? _requestSub;
+  late AmbulanceRequest _liveRequest;
   List<ChatMessage> _messages = [];
   bool _sending = false;
   late AnimationController _sendBtnController;
 
   bool get _isActive {
-    final s = widget.request.status;
+    final s = _liveRequest.status;
     return s == RequestStatus.accepted ||
         s == RequestStatus.enRoute ||
         s == RequestStatus.arrived;
@@ -45,23 +48,39 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _liveRequest = widget.request;
     _sendBtnController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 200),
     );
-    _sub = RequestService.streamMessages(widget.requestId).listen((msgs) {
-      if (!mounted) return;
-      final hadMessages = _messages.isNotEmpty;
-      setState(() => _messages = msgs);
-      if (hadMessages || msgs.isNotEmpty) {
-        _scrollToBottom();
-      }
-    });
+    _requestSub = RequestService.streamRequest(widget.requestId).listen(
+      (req) {
+        if (!mounted || req == null) return;
+        setState(() => _liveRequest = req);
+      },
+      onError: (Object error) {
+        debugPrint('Chat request stream failed: $error');
+      },
+    );
+    _sub = RequestService.streamMessages(widget.requestId).listen(
+      (msgs) {
+        if (!mounted) return;
+        final hadMessages = _messages.isNotEmpty;
+        setState(() => _messages = msgs);
+        if (hadMessages || msgs.isNotEmpty) {
+          _scrollToBottom();
+        }
+      },
+      onError: (Object error) {
+        debugPrint('Chat messages stream failed: $error');
+      },
+    );
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _requestSub?.cancel();
     _inputController.dispose();
     _scrollController.dispose();
     _sendBtnController.dispose();
@@ -86,7 +105,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     setState(() => _sending = true);
     _sendBtnController.forward().then((_) => _sendBtnController.reverse());
     final wasQuick = quickReply != null;
-    if (!wasQuick) _inputController.clear();
     try {
       await RequestService.sendMessage(
         requestId: widget.requestId,
@@ -94,6 +112,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         senderName: widget.senderName,
         body: text,
       );
+      if (!wasQuick && mounted) _inputController.clear();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -122,15 +141,15 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final otherName = widget.senderRole == SenderRole.driver
-        ? widget.request.userName
-        : (widget.request.driverName ?? 'Driver');
+        ? _liveRequest.userName
+        : (_liveRequest.driverName ?? 'Driver');
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
       appBar: _buildAppBar(otherName),
       body: Column(
         children: [
-          _TripSummaryBar(request: widget.request),
+          _TripSummaryBar(request: _liveRequest),
           Expanded(
             child: _messages.isEmpty
                 ? _buildEmptyState()
@@ -148,7 +167,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   PreferredSizeWidget _buildAppBar(String otherName) {
     final statusColor = _isActive ? AppColors.success : AppColors.textLight;
-    final statusLabel = _isActive ? 'Active' : widget.request.status.label;
+    final statusLabel = _isActive ? 'Active' : _liveRequest.status.label;
 
     return AppBar(
       backgroundColor: AppColors.white,
@@ -234,7 +253,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   }
 
   void _showTripInfo() {
-    final req = widget.request;
+    final req = _liveRequest;
+    final shortId = req.id.substring(0, math.min(8, req.id.length)).toUpperCase();
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -266,7 +286,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
               ),
             ),
             const SizedBox(height: 16),
-            _DetailRow(icon: Icons.tag_rounded, label: 'Request ID', value: req.id.substring(0, 8).toUpperCase()),
+            _DetailRow(icon: Icons.tag_rounded, label: 'Request ID', value: shortId),
             _DetailRow(icon: Icons.local_hospital_rounded, label: 'Type', value: req.ambulanceType),
             _DetailRow(icon: Icons.my_location_rounded, label: 'Pickup', value: req.pickupAddress),
             _DetailRow(icon: Icons.flag_rounded, label: 'Destination', value: req.destinationAddress),

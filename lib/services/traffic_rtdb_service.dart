@@ -27,12 +27,10 @@ class TrafficRtdbState {
   /// Colour of an approach arm ('red'|'yellow'|'green').
   String lightFor(String direction) => lights[direction] ?? 'unknown';
 
-  /// Last time used for liveness (receivedAt ?? updated).
-  DateTime get _livenessTime => receivedAt ?? updated ?? DateTime.now();
+  /// Last time used for liveness (receivedAt ?? updated); null when never received.
+  DateTime? get _livenessTime => receivedAt ?? updated;
 
-  bool get ambulanceLatched =>
-      priority == 'ambulance' &&
-      DateTime.now().difference(_livenessTime) <= const Duration(seconds: 15);
+  bool get ambulanceLatched => priority == 'ambulance' && isFresh;
 
   factory TrafficRtdbState.fromMap(Map<Object?, Object?> map) {
     String str(String key, String fallback) {
@@ -59,9 +57,12 @@ class TrafficRtdbState {
     );
   }
 
-  /// Heartbeat every ~5s; older than 15s = offline.
-  bool get isFresh =>
-      DateTime.now().difference(_livenessTime) <= const Duration(seconds: 15);
+  /// Heartbeat every ~5s; older than 15s (or never received) = offline.
+  bool get isFresh {
+    final liveness = _livenessTime;
+    return liveness != null &&
+        DateTime.now().difference(liveness) <= const Duration(seconds: 15);
+  }
 }
 
 class TrafficRtdbService {

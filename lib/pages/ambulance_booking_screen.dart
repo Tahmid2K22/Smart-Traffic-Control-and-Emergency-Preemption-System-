@@ -20,7 +20,14 @@ import '../services/user_service.dart';
 import 'tracking_page.dart';
 
 class AmbulanceBookingScreen extends StatefulWidget {
-  const AmbulanceBookingScreen({super.key});
+  const AmbulanceBookingScreen({
+    super.key,
+    this.initialDestinationName,
+    this.initialDestinationLocation,
+  });
+
+  final String? initialDestinationName;
+  final LatLng? initialDestinationLocation;
 
   @override
   State<AmbulanceBookingScreen> createState() => _AmbulanceBookingScreenState();
@@ -30,6 +37,16 @@ enum _BookingMode { planning, pickingDestination, pickingPickup }
 
 class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   static const _defaultCenter = LatLng(22.8996, 89.5023);
+  static const _quickCities = <String>[
+    'Dhaka, Bangladesh',
+    'Chattogram, Bangladesh',
+    'Khulna, Bangladesh',
+    'Rajshahi, Bangladesh',
+    'Sylhet, Bangladesh',
+    'Barishal, Bangladesh',
+    'Rangpur, Bangladesh',
+    'Mymensingh, Bangladesh',
+  ];
 
   final _pickupController = TextEditingController(
     text: 'Detecting current location...',
@@ -53,6 +70,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   LatLng _mapCenter = _defaultCenter;
   _BookingMode _mode = _BookingMode.planning;
   bool _locationReady = false;
+  bool _pickupEditedByUser = false;
+  String _prePickAddress = '';
   bool _isSearching = false;
   bool _isRouting = false;
   double _routeDistanceKm = 0;
@@ -93,6 +112,17 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   @override
   void initState() {
     super.initState();
+    final initialName = widget.initialDestinationName?.trim();
+    final initialLoc = widget.initialDestinationLocation;
+    if (initialName != null && initialName.isNotEmpty) {
+      _destinationController.text = initialName;
+    }
+    if (initialLoc != null) {
+      _destination = initialLoc;
+      _mapCenter = initialLoc;
+    } else if (initialName != null && initialName.isNotEmpty) {
+      unawaited(_geocode(initialName, isPickup: false));
+    }
     _loadRecentSearches();
     _loadCurrentLocation();
     _hospitalSubscription = _hospitalService.approvedHospitalsStream().listen(
@@ -150,6 +180,7 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
     _destinationFocus.dispose();
     _autocompleteTimer?.cancel();
     _hospitalSubscription?.cancel();
+    _mapController = null;
     _placesApi.dispose();
     _mapSearchService.dispose();
     super.dispose();
@@ -158,9 +189,12 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   Future<void> _loadCurrentLocation() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return;
+      if (!mounted) return;
       var permission = await Geolocator.checkPermission();
+      if (!mounted) return;
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+        if (!mounted) return;
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
@@ -168,7 +202,10 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
       }
 
       final cachedPosition = await Geolocator.getLastKnownPosition();
-      if (cachedPosition != null) _applyPickupPosition(cachedPosition);
+      if (!mounted) return;
+      if (cachedPosition != null && !_pickupEditedByUser) {
+        _applyPickupPosition(cachedPosition);
+      }
 
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -177,6 +214,7 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
           timeLimit: Duration(seconds: 8),
         ),
       );
+      if (!mounted || _pickupEditedByUser) return;
       _applyPickupPosition(position);
     } on TimeoutException {
       // Keep using a cached position when a fresh GPS fix is slow.
@@ -186,11 +224,15 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   }
 
   void _applyPickupPosition(Position position) {
-    if (!mounted) return;
+    if (!mounted ||
+        _pickupEditedByUser ||
+        _mode == _BookingMode.pickingPickup) {
+      return;
+    }
     final point = LatLng(position.latitude, position.longitude);
     setState(() {
       _pickup = point;
-      _mapCenter = point;
+      _mapCenter = _destination ?? point;
       _locationReady = true;
       _pickupController.text = 'Current location';
     });
@@ -205,12 +247,14 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   Future<void> _applyMapStyle(GoogleMapController controller) async {
     _mapController = controller;
     final style = await rootBundle.loadString('assets/map_style.json');
+    if (!mounted || _mapController != controller) return;
     // Keep for older mobile plugin versions.
     // ignore: deprecated_member_use
     await controller.setMapStyle(style);
-    final pickup = _pickup;
-    if (pickup != null) {
-      await controller.animateCamera(CameraUpdate.newLatLng(pickup));
+    if (!mounted || _mapController != controller) return;
+    final focusPoint = _destination ?? _pickup;
+    if (focusPoint != null) {
+      await controller.animateCamera(CameraUpdate.newLatLng(focusPoint));
     }
   }
 
@@ -243,11 +287,16 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
 
   Future<void> _geocode(String value, {required bool isPickup}) async {
     if (value.trim().isEmpty) return;
+    if (isPickup) _pickupEditedByUser = true;
     setState(() => _isSearching = true);
     try {
       _geocoder ??= Geocoding();
       final locations = await _geocoder!.locationFromAddress(value.trim());
-      if (!mounted || locations.isEmpty) return;
+      if (!mounted) return;
+      if (locations.isEmpty) {
+        _showMessage('Location not found. Try a more specific address.');
+        return;
+      }
       final point = LatLng(locations.first.latitude, locations.first.longitude);
       setState(() {
         if (isPickup) {
@@ -283,10 +332,21 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
       if (!mounted) return;
       setState(() => _isSearching = true);
       try {
-        final suggestions = await _placesApi.autocomplete(
+        var suggestions = await _placesApi.autocomplete(
           input: requestText,
           bias: _mapCenter,
         );
+        if (suggestions.isEmpty) {
+          final fallback = await _mapSearchService.search(requestText);
+          suggestions = fallback
+              .map(
+                (item) => PlaceSuggestion(
+                  placeId: '',
+                  description: item.displayName,
+                ),
+              )
+              .toList();
+        }
         if (mounted &&
             requestId == _autocompleteRequestId &&
             _destinationController.text.trim() == requestText) {
@@ -310,7 +370,11 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
             });
           }
         } on Exception {
-          if (mounted) setState(() => _destinationSuggestions = const []);
+          if (mounted &&
+              requestId == _autocompleteRequestId &&
+              _destinationController.text.trim() == requestText) {
+            setState(() => _destinationSuggestions = const []);
+          }
         }
       } finally {
         if (mounted && requestId == _autocompleteRequestId) {
@@ -325,6 +389,7 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
     if (suggestion.placeId.isNotEmpty) {
       try {
         final place = await _placesApi.getPlace(suggestion.placeId);
+        if (!mounted) return;
         location = place?.location;
       } on Exception {
         location = null;
@@ -351,6 +416,9 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
 
   void _startMapPicking({required bool pickup}) {
     setState(() {
+      _prePickAddress = pickup
+          ? _pickupController.text
+          : _destinationController.text;
       _mode = pickup
           ? _BookingMode.pickingPickup
           : _BookingMode.pickingDestination;
@@ -372,6 +440,7 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   void _confirmMapLocation() {
     setState(() {
       if (_mode == _BookingMode.pickingPickup) {
+        _pickupEditedByUser = true;
         _pickup = _mapCenter;
       } else {
         _destination = _mapCenter;
@@ -379,6 +448,97 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
       _mode = _BookingMode.planning;
     });
     _optimizeRoute();
+  }
+
+  void _showSavedPlacesSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Saved & recent places',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_recentSearches.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No saved destinations yet. Search a location to save it here.',
+                    style: TextStyle(color: AppColors.textGrey),
+                  ),
+                )
+              else
+                ..._recentSearches.map(
+                  (place) => ListTile(
+                    leading: const Icon(
+                      Icons.star_rounded,
+                      color: AppColors.primary,
+                    ),
+                    title: Text(place),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      unawaited(_geocode(place, isPickup: false));
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDifferentCitySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          children: [
+            const Text(
+              'Select a city',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ..._quickCities.map(
+              (city) => ListTile(
+                leading: const Icon(
+                  Icons.public_rounded,
+                  color: AppColors.primary,
+                ),
+                title: Text(city.split(',').first),
+                subtitle: Text(city),
+                onTap: () async {
+                  Navigator.pop(sheetCtx);
+                  await _geocode(city, isPickup: false);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _optimizeRoute() async {
@@ -592,7 +752,16 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
               child: _MapActionButton(
                 icon: Icons.close_rounded,
                 label: 'Close map picker',
-                onPressed: () => setState(() => _mode = _BookingMode.planning),
+                onPressed: () {
+                  setState(() {
+                    if (_mode == _BookingMode.pickingPickup) {
+                      _pickupController.text = _prePickAddress;
+                    } else {
+                      _destinationController.text = _prePickAddress;
+                    }
+                    _mode = _BookingMode.planning;
+                  });
+                },
               ),
             )
           else
@@ -634,6 +803,7 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
                 durationMinutes: _routeDurationMinutes,
                 estimatedFare: _estimatedFare,
                 onPickupSubmitted: (value) => _geocode(value, isPickup: true),
+                onPickupChanged: (_) => _pickupEditedByUser = true,
                 onDestinationSubmitted: (value) =>
                     _geocode(value, isPickup: false),
                 onDestinationChanged: _onDestinationChanged,
@@ -644,6 +814,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
                 },
                 onSetPickupOnMap: () => _startMapPicking(pickup: true),
                 onSetDestinationOnMap: () => _startMapPicking(pickup: false),
+                onSavedPlacesTap: _showSavedPlacesSheet,
+                onDifferentCityTap: _showDifferentCitySheet,
                 onSelected: (index) =>
                     setState(() => _selectedAmbulance = index),
                 onRequest: _requestAmbulance,
@@ -670,12 +842,15 @@ class _TripPlanningSheet extends StatelessWidget {
     required this.durationMinutes,
     required this.estimatedFare,
     required this.onPickupSubmitted,
+    required this.onPickupChanged,
     required this.onDestinationSubmitted,
     required this.onDestinationChanged,
     required this.onSuggestionSelected,
     required this.onRecentSelected,
     required this.onSetPickupOnMap,
     required this.onSetDestinationOnMap,
+    required this.onSavedPlacesTap,
+    required this.onDifferentCityTap,
     required this.onSelected,
     required this.onRequest,
   });
@@ -693,12 +868,15 @@ class _TripPlanningSheet extends StatelessWidget {
   final int durationMinutes;
   final int estimatedFare;
   final ValueChanged<String> onPickupSubmitted;
+  final ValueChanged<String> onPickupChanged;
   final ValueChanged<String> onDestinationSubmitted;
   final ValueChanged<String> onDestinationChanged;
   final ValueChanged<PlaceSuggestion> onSuggestionSelected;
   final ValueChanged<String> onRecentSelected;
   final VoidCallback onSetPickupOnMap;
   final VoidCallback onSetDestinationOnMap;
+  final VoidCallback onSavedPlacesTap;
+  final VoidCallback onDifferentCityTap;
   final ValueChanged<int> onSelected;
   final VoidCallback onRequest;
 
@@ -786,6 +964,7 @@ class _TripPlanningSheet extends StatelessWidget {
             icon: Icons.my_location_rounded,
             color: AppColors.infoBlue,
             hint: 'Pickup location',
+            onChanged: onPickupChanged,
             onSubmitted: onPickupSubmitted,
             onMapTap: onSetPickupOnMap,
           ),
@@ -840,17 +1019,19 @@ class _TripPlanningSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: _QuickAction(
                   icon: Icons.star_rounded,
                   label: 'Saved places',
+                  onTap: onSavedPlacesTap,
                 ),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: _QuickAction(
                   icon: Icons.public_rounded,
                   label: 'Different city',
+                  onTap: onDifferentCityTap,
                 ),
               ),
             ],

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -5,6 +7,27 @@ plugins {
     // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+fun loadGoogleMapsApiKey(): String {
+    val envFile = rootProject.file("../.env")
+    if (envFile.exists()) {
+        envFile.readLines().forEach { line ->
+            val trimmed = line.trim()
+            if (trimmed.isNotEmpty() && !trimmed.startsWith("#") && trimmed.startsWith("GOOGLE_MAPS_API_KEY=")) {
+                val value = trimmed.substringAfter("GOOGLE_MAPS_API_KEY=").trim().trim('"')
+                if (value.isNotEmpty() && !value.startsWith("YOUR_")) return value
+            }
+        }
+    }
+    val localPropsFile = rootProject.file("local.properties")
+    if (localPropsFile.exists()) {
+        val props = Properties()
+        localPropsFile.inputStream().use { props.load(it) }
+        val value = props.getProperty("GOOGLE_MAPS_API_KEY")?.trim()
+        if (!value.isNullOrEmpty() && !value.startsWith("YOUR_")) return value
+    }
+    return System.getenv("GOOGLE_MAPS_API_KEY")?.trim() ?: ""
 }
 
 android {
@@ -31,6 +54,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["googleMapsApiKey"] = loadGoogleMapsApiKey()
     }
 
     buildTypes {

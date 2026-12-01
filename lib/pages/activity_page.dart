@@ -16,9 +16,7 @@ class ActivityPage extends StatefulWidget {
   State<ActivityPage> createState() => _ActivityPageState();
 }
 
-class _ActivityPageState extends State<ActivityPage>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _ActivityPageState extends State<ActivityPage> {
   int _selectedFilter = 0;
   bool _loading = true;
   List<AmbulanceRequest> _requests = [];
@@ -28,17 +26,11 @@ class _ActivityPageState extends State<ActivityPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _filters.length, vsync: this);
     _loadRequests();
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadRequests() async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final requests = await RequestService.getUserRequests();
@@ -360,7 +352,10 @@ class _ActivityPageState extends State<ActivityPage>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            req.id.substring(0, 8).toUpperCase(),
+                            (req.id.length <= 8
+                                    ? req.id
+                                    : req.id.substring(0, 8))
+                                .toUpperCase(),
                             style: GoogleFonts.poppins(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -679,11 +674,14 @@ class _ActivityPageState extends State<ActivityPage>
   }
 
   String _formatDate(DateTime dt) {
+    final local = dt.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(dt);
-    if (diff.inDays == 0) return 'Today, ${_time(dt)}';
-    if (diff.inDays == 1) return 'Yesterday, ${_time(dt)}';
-    return '${dt.day} ${_month(dt.month)}, ${_time(dt)}';
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final dayDiff = today.difference(day).inDays;
+    if (dayDiff == 0) return 'Today, ${_time(local)}';
+    if (dayDiff == 1) return 'Yesterday, ${_time(local)}';
+    return '${local.day} ${_month(local.month)}, ${_time(local)}';
   }
 
   String _time(DateTime dt) {

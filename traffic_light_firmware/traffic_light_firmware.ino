@@ -101,6 +101,41 @@ static const char* const LIGHT_NAMES[3] = {"red", "yellow", "green"};
 
 static const char* DB_HOST = DB_URL + 8;  
 
+// Google Trust Services Root R1 (valid until 2036-06-22) for Firebase RTDB TLS.
+static const char* FIREBASE_ROOT_CA = R"EOF(
+-----BEGIN CERTIFICATE-----
+MIIFVzCCAz+gAwIBAgINAgPlk28xsBNJiGuiFzANBgkqhkiG9w0BAQwFADBHMQsw
+CQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2VzIExMQzEU
+MBIGA1UEAxMLR1RTIFJvb3QgUjEwHhcNMTYwNjIyMDAwMDAwWhcNMzYwNjIyMDAw
+MDAwWjBHMQswCQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZp
+Y2VzIExMQzEUMBIGA1UEAxMLR1RTIFJvb3QgUjEwggIiMA0GCSqGSIb3DQEBAQUA
+A4ICDwAwggIKAoICAQC2EQKLHuOhd5s73L+UPreVp0A8of2C+X0yBoJx9vaMf/vo
+27xqLpeXo4xL+Sv2sfnOhB2x+cWX3u+58qPpvBKJXqeqUqv4IyfLpLGcY9vXmX7
+wCl7raKb0xlpHDU0QM+NOsROjyBhsS+z8CZDfnWQpJSMHobTSPS5g4M/SCYe7zU
+jwTcLCeoiKu7rPWRnWr4+wB7CeMfGCwcDfLqZtbBkOtdh+JhpFAz2weaSUKK0Pf
+yblqAj+lug8aJRT7oM6iCsVlgmy4HqMLnXWnOunVmSPlk9orj2XwoSPwLxAwAtc
+vfaHszVsrBhQf4TgTM2S0yDpM7xSma8ytSmzJSq0SPly4cpk9+aCEI3oncKKiPo
+4Zor8Y/kB+Xj9e1x3+naH+uzfsQ55lVe0vSbv1gHR6xYKu44LtcXFilWr06zqkU
+spzBmkMiVOKvFlRNACzqrOSbTqn3yDsEB750Orp2yjj32JgfpMpf/VjsPOS+C12L
+OORc92wO1AK/1TD7Cn1TsNsYqiA94xrcx36m97PtbfkSIS5r762DL8EGMUUXLeXd
+YWk70paDPvOmbsB4om3xPXV2V4J95eSRQAogB/mqghtqmxlbCluQ0WEdrHbEg8Q
+OB+DVrNVjzRlwW5y0vtOUucxD/SVRNuJLDWcfr0wbrM7Rv1/oFB2ACYPTrIrnqY
+NxgFlQIDAQABo0IwQDAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAd
+BgNVHQ4EFgQU5K8rJnEaK0gnhS9SZizv8IkTcT4wDQYJKoZIhvcNAQEMBQADggIB
+AJ+qQibbC5u+/x6Wki4+omVKapi6Ist9wTrYggoGxval3sBOh2Z5ofmmWJyq+bX
+mYOfg6LEeQkEzCzc9zolwFcq1JKjPa7XSQCGYzyI0zzvFIoTgxQ6KfF2I5DUkzp
+s+GlQebtuyh6f88/qBVRRiClmpIgUxPoLW7ttXNLwzldMXG+gnoot7TiYaelpkt
+tGsN/H9oPM47HLwEXWdyzRSjeZ2axfG34arJ45JK3VmgRAhpuo+9K4l/3wV3s6M
+JT/KYnAK9y8JZgfIPxz88NtFMN9iiMG1D53Dn0reWVlHxYciNuaCp+0KueIHoI1
+7eko8cdLiA6EfMgfdG+RCzgwARWGAtQsgWSl4vflVy2PFPEz0tv/bal8xa5meLM
+FrUKTX5hgUvYU/Z6tGn6D/Qqc6f1zLXbBwHSs09dR2CQzreExZBfMzQsNhFRAbd
+03OIozUhfJFfbdT6u9AWpQKXCBfTkBdYiJ23//OYb2MI3jSNwLgjt7RETeJ9r/t
+SQdirpLsQBqvFAnZ0E6yove+7u7Y/9waLd64NnHi/Hm3lCXRSHNboTXns5lndcE
+ZOitHTtNCjv0xyBZm2tIMPNuzjsmhDYAPexZ3FL//2wmUspO8IFgV6dtxQ/PeEMM
+A3KgqlbbC1j+Qa3bbbP6MvPJwNQzcmRk13NfIRmPVNnGuV/u3gm3c
+-----END CERTIFICATE-----
+)EOF";
+
 
 static void makePath(const char* node, char* out, size_t cap) {
   if (DB_SECRET[0] != 0) {
@@ -126,6 +161,8 @@ static bool     statusDirty = true;
 
 static WiFiClientSecure streamClient;
 static bool     streamUp = false;
+static bool     firstPutSeen = false;
+static bool     ntpStarted = false;
 static char     lineBuf[600];
 static size_t   lineLen = 0;
 static char     sseData[600];
@@ -153,10 +190,22 @@ static void releaseAmbulance();
 // internet can sit inside connect()/TLS for tens of seconds and stall the
 // lights mid-change.
 static void configureTls(NetworkClientSecure& client) {
-  client.setInsecure();                                // bench prototype
+  client.setCACert(FIREBASE_ROOT_CA);
   client.setConnectionTimeout(NET_CONNECT_TIMEOUT_MS); // TCP connect, ms
   client.setHandshakeTimeout(NET_HANDSHAKE_SEC);       // TLS handshake, SECONDS
   client.setTimeout(NET_IO_TIMEOUT_MS);                // reads, ms
+}
+
+static bool ntpSynced() {
+  return (long long)time(nullptr) >= NTP_VALID_EPOCH_SEC;
+}
+
+static void ensureNtpStarted() {
+  if (!ntpStarted && WiFi.status() == WL_CONNECTED) {
+    ntpStarted = true;
+    // Must run only after Wi-Fi is up so lwIP SNTP sockets initialize safely.
+    configTime(6 * 3600, 0, "pool.ntp.org", "time.nist.gov");  // GMT+6 Dhaka
+  }
 }
 
 static bool busy() { return phase == PH_YELLOW || (phase == PH_ALL_RED && pending >= 0); }
@@ -252,7 +301,7 @@ static void executeAction(const JsonObject& cmd) {
   const char* dir = cmd["direction"] | "";
   long long id = cmd["id"] | 0LL;
   if (action[0] == 0 || id == 0) return;
-  if (id == lastCmdId) return;  // exact replay only
+  if (id <= lastCmdId) return;  // ignore exact or older replays
   lastCmdId = id;
   Serial.printf("[traffic] command: %s %s (id=%lld)\n", action, dir, id);
 
@@ -358,13 +407,9 @@ static void executeAction(const JsonObject& cmd) {
 // `updated` is 0 until NTP syncs; the app tracks liveness by receive time,
 // so an unsynced clock no longer makes the board look offline.
 static bool publishStatus() {
-  if (WiFi.status() != WL_CONNECTED) return false;
+  if (WiFi.status() != WL_CONNECTED || !ntpSynced()) return false;
 
-  // Publish even before NTP syncs: the app tracks liveness by receive time,
-  // not by the board's clock, so a 0 timestamp no longer makes the board look
-  // offline. NTP (when it arrives) just makes `updated` human-readable.
   long long nowSec = (long long)time(nullptr);
-  if (nowSec < NTP_VALID_EPOCH_SEC) nowSec = 0;
 
   char path[160];
   makePath("status", path, sizeof(path));
@@ -405,9 +450,11 @@ static bool publishStatus() {
 
 // ── SSE stream (one persistent connection to the command node) ──────────────
 static bool streamStart() {
+  if (!ntpSynced()) return false;
   streamClient.stop();
   lineLen = 0;
   sseHasData = false;
+  firstPutSeen = false;
 
   configureTls(streamClient);
   if (!streamClient.connect(DB_HOST, 443)) {
@@ -466,18 +513,17 @@ static void sseDispatch() {
   long long id = doc["data"]["id"] | 0LL;  // 0LL: ids are 13-digit timestamps
   Serial.printf("[traffic] sse data: %s (id=%lld, lastCmdId=%lld)\n", sseData, id, lastCmdId);
   if (id == 0) { Serial.println("[traffic] ignoring: id==0"); return; }
-  static bool firstPutSeen = false;
   if (!firstPutSeen) {
     firstPutSeen = true;
     long long nowSec = (long long)time(nullptr);
-    if (nowSec < 1700000000LL || id < nowSec * 1000 - 60000) {
+    if (!ntpSynced() || id < nowSec * 1000 - 60000) {
       Serial.println("[traffic] ignoring pre-boot command; starting AUTO cycle");
       if (!ambActive && !ambTransfer && ambQueued < 0) startTransfer(0);
       return;
     }
   }
-  if (id == lastCmdId) {
-    Serial.printf("[traffic] ignoring: exact replay (id %lld == lastCmdId)\n", id);
+  if (id <= lastCmdId) {
+    Serial.printf("[traffic] ignoring: stale/replay (id %lld <= lastCmdId %lld)\n", id, lastCmdId);
     return;
   }
   JsonObject data = doc["data"].as<JsonObject>();
@@ -487,6 +533,7 @@ static void sseDispatch() {
 
 static void streamLoop() {
   if (!streamUp) {
+    if (!ntpSynced()) return;
     // connect() can block for NET_CONNECT_TIMEOUT_MS, so it is rate-limited:
     // a failed attempt backs off STREAM_RETRY_MS, while a live stream that
     // dropped retries after STREAM_RECONNECT_MS so commands resume quickly.
@@ -556,9 +603,7 @@ void setup() {
   }
   if (WiFi.status() == WL_CONNECTED) {
     Serial.printf(" ok, %s\n", WiFi.localIP().toString().c_str());
-    // NTP for absolute timestamps in status — must come AFTER Wi-Fi is up,
-    // otherwise the SNTP UDP socket races the lwIP stack and can assert-crash.
-    configTime(6 * 3600, 0, "pool.ntp.org", "time.nist.gov");  // GMT+6 Dhaka
+    ensureNtpStarted();
   } else {
     Serial.println(" no Wi-Fi yet: AUTO cycle already running, "
                    "retrying in the background");
@@ -583,6 +628,7 @@ void loop() {
       WiFi.reconnect();
     }
   } else {
+    ensureNtpStarted();
     streamLoop();
     // Re-capture: a command processed inside streamLoop() may set phaseStart
     // to a value NEWER than the `now` captured at the top of this pass. With
