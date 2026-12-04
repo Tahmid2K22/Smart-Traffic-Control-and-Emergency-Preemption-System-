@@ -311,7 +311,7 @@ class _HospitalPendingScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               const Text(
-                'An administrator will review your registration. After approval, sign in again to manage services, specialties, beds, and map location.',
+                'An administrator will review your registration. You will get access to services, specialties, beds, and map location as soon as it is approved — no need to sign in again.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
@@ -347,17 +347,33 @@ class _DriverGateState extends State<_DriverGate> {
     _loadDriver();
   }
 
+  @override
+  void didUpdateWidget(covariant _DriverGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The users profile stream is live: re-check approval here so an admin
+    // decision lands without an app restart (and refresh drivers.is_approved).
+    if (oldWidget.profile.uid != widget.profile.uid ||
+        oldWidget.profile.isApproved != widget.profile.isApproved ||
+        oldWidget.profile.verificationStatus !=
+            widget.profile.verificationStatus) {
+      _loadDriver();
+    }
+  }
+
   Future<void> _loadDriver() async {
     final profile = widget.profile;
 
-    await RequestService.upsertDriverProfile(
-      firebaseUid: profile.uid,
-      name: profile.name.isEmpty ? 'Driver' : profile.name,
-      phone: profile.phone,
-      vehicleType: profile.vehicleType ?? 'Basic',
-      vehicleNumber: profile.vehicleNumber ?? '',
-      isApproved: profile.isApproved,
-    );
+    // A rejected application must not recreate its dispatch row.
+    if (profile.verificationStatus != 'REJECTED') {
+      await RequestService.upsertDriverProfile(
+        firebaseUid: profile.uid,
+        name: profile.name.isEmpty ? 'Driver' : profile.name,
+        phone: profile.phone,
+        vehicleType: profile.vehicleType ?? 'Basic',
+        vehicleNumber: profile.vehicleNumber ?? '',
+        isApproved: profile.isApproved,
+      );
+    }
 
     final driver = await RequestService.getMyDriverProfile();
     if (mounted) {
@@ -378,13 +394,24 @@ class _DriverGateState extends State<_DriverGate> {
       );
     }
 
-    if (_profile == null || !_profile!.isApproved) {
+    // Approval comes from the live profile, not the cached driver row.
+    if (!widget.profile.isApproved) {
       return _PendingApprovalScreen(
         driverName: widget.profile.displayName,
+        rejected: widget.profile.verificationStatus == 'REJECTED',
       );
     }
 
-    return DriverDashboardPage(driver: _profile!);
+    final driver = _profile;
+    if (driver == null) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      );
+    }
+
+    return DriverDashboardPage(driver: driver);
   }
 }
 
@@ -534,11 +561,18 @@ class _DashboardPageState extends State<DashboardPage> {
 
 
 class _PendingApprovalScreen extends StatelessWidget {
-  const _PendingApprovalScreen({required this.driverName});
+  const _PendingApprovalScreen({
+    required this.driverName,
+    this.rejected = false,
+  });
   final String driverName;
+  final bool rejected;
 
   @override
   Widget build(BuildContext context) {
+    final accent = rejected ? Colors.red : AppColors.warning;
+    final accentLight =
+        rejected ? const Color(0xFFFFEBEE) : AppColors.warningLight;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -552,18 +586,20 @@ class _PendingApprovalScreen extends StatelessWidget {
                 width: 110,
                 height: 110,
                 decoration: BoxDecoration(
-                  color: AppColors.warningLight,
+                  color: accentLight,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.pending_actions_rounded,
+                child: Icon(
+                  rejected
+                      ? Icons.cancel_outlined
+                      : Icons.pending_actions_rounded,
                   size: 56,
-                  color: AppColors.warning,
+                  color: accent,
                 ),
               ),
               const SizedBox(height: 32),
               Text(
-                'Account Pending Approval',
+                rejected ? 'Approval Was Not Granted' : 'Account Pending Approval',
                 style: GoogleFonts.poppins(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -573,7 +609,9 @@ class _PendingApprovalScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Hi $driverName, your driver account is under review.\n\nAn admin will verify your credentials and approve your account shortly.',
+                rejected
+                    ? 'Hi $driverName, your driver registration was not approved.\n\nContact an administrator with your driving licence and vehicle details — they can still approve this account.'
+                    : 'Hi $driverName, your driver account is under review.\n\nAn admin will verify your credentials and approve your account shortly.',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   color: AppColors.textGrey,
@@ -588,26 +626,28 @@ class _PendingApprovalScreen extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.warningLight,
+                  color: accentLight,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.4),
+                    color: accent.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.hourglass_top_rounded,
-                      color: AppColors.warning,
+                    Icon(
+                      rejected
+                          ? Icons.error_outline_rounded
+                          : Icons.hourglass_top_rounded,
+                      color: accent,
                       size: 18,
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Status: Pending',
+                      rejected ? 'Status: Rejected' : 'Status: Pending',
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.warning,
+                        color: accent,
                         fontSize: 14,
                       ),
                     ),

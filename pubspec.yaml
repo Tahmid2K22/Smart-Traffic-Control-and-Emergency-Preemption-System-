@@ -48,7 +48,6 @@ dependencies:
   supabase_flutter: ^2.9.0
   flutter_dotenv: ^5.2.1
   firebase_database: ^12.6.1
-  firebase_messaging: ^16.7.1
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
 

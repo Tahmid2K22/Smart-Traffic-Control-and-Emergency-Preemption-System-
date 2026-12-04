@@ -2,7 +2,7 @@
 -- E-Ambulance: user profiles in Supabase
 -- Firebase Auth keeps handling authentication; this table is the
 -- single source of truth for user/profile data (role, approval,
--- contact details, officer assignment, FCM tokens).
+-- contact details, officer assignment).
 --
 -- Run in: Supabase Console -> SQL Editor -> New Query
 -- ============================================================
@@ -31,7 +31,6 @@ create table if not exists public.users (
   vehicle_type            text,
   vehicle_number          text,
   license_image_path      text,
-  fcm_tokens              jsonb not null default '{}'::jsonb,
   created_at              timestamptz not null default now(),
   updated_at              timestamptz not null default now()
 );

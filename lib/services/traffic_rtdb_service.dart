@@ -32,7 +32,15 @@ class TrafficRtdbState {
 
   bool get ambulanceLatched => priority == 'ambulance' && isFresh;
 
-  factory TrafficRtdbState.fromMap(Map<Object?, Object?> map) {
+  /// Parses a board payload.
+  ///
+  /// [receivedAt] must only be supplied for genuinely live pushes (RTDB
+  /// listeners). A one-shot read returns whatever is stored, however old, so
+  /// stamping "now" there would make a dead board look alive.
+  factory TrafficRtdbState.fromMap(
+    Map<Object?, Object?> map, {
+    DateTime? receivedAt,
+  }) {
     String str(String key, String fallback) {
       final v = map[key];
       return v is String && v.isNotEmpty ? v : fallback;
@@ -53,7 +61,7 @@ class TrafficRtdbState {
       priority: str('priority', ''),
       updated:
           updated is int ? DateTime.fromMillisecondsSinceEpoch(updated * 1000) : null,
-      receivedAt: DateTime.now(),
+      receivedAt: receivedAt,
     );
   }
 
@@ -86,11 +94,14 @@ class TrafficRtdbService {
 
   DatabaseReference get _ref => _db.ref('traffic/$intersectionId');
 
-  /// Live status stream from the board.
+  /// Live status stream from the board. A push arriving now is proof of
+  /// liveness, so the receive time is stamped here (and only here).
   Stream<TrafficRtdbState> get statusStream =>
       _ref.child('status').onValue.map((event) {
         final value = event.snapshot.value;
-        if (value is Map) return TrafficRtdbState.fromMap(value);
+        if (value is Map) {
+          return TrafficRtdbState.fromMap(value, receivedAt: DateTime.now());
+        }
         return const TrafficRtdbState(
           mode: 'unknown',
           phase: 'unknown',
@@ -101,6 +112,10 @@ class TrafficRtdbService {
       });
 
   /// One-shot status read (command writes give no ack).
+  ///
+  /// The snapshot may be cached or hours old, so liveness comes from the
+  /// board's own `updated` stamp (NTP-gated in firmware) — never from the read
+  /// time. Returns null when the board has never published a status.
   Future<TrafficRtdbState?> readStatus() async {
     final snapshot = await _ref.child('status').get();
     final value = snapshot.value;

@@ -22,7 +22,6 @@ class UserProfile {
     this.vehicleType,
     this.vehicleNumber,
     this.licenseImagePath,
-    this.fcmTokens = const {},
   });
 
   /// Firebase Auth uid; join key for other tables.
@@ -52,8 +51,6 @@ class UserProfile {
   final String? vehicleNumber;
   final String? licenseImagePath;
 
-  final Map<String, dynamic> fcmTokens;
-
   bool get isAdmin => role == 'admin';
   bool get isDriver => role == 'driver';
   bool get isTrafficOfficer => role == 'traffic_police';
@@ -79,8 +76,6 @@ class UserProfile {
         value == true || value == 1 || value == 'true';
 
     String asText(Object? value) => value?.toString() ?? '';
-
-    final tokens = map['fcm_tokens'] ?? map['fcmTokens'];
 
     return UserProfile(
       uid: asText(map['firebase_uid'] ?? map['uid']),
@@ -122,9 +117,6 @@ class UserProfile {
       licenseImagePath:
           map['license_image_path']?.toString() ??
           map['licenseImagePath']?.toString(),
-      fcmTokens: tokens is Map
-          ? tokens.map((key, value) => MapEntry('$key', value))
-          : const {},
     );
   }
 
@@ -151,7 +143,6 @@ class UserProfile {
     'vehicleType': vehicleType,
     'vehicleNumber': vehicleNumber,
     'licenseImagePath': licenseImagePath,
-    'fcmTokens': fcmTokens,
   };
 
   /// Supabase row (snake_case); omits nulls so partial updates don't blank columns.
@@ -203,7 +194,6 @@ class UserProfile {
     String? vehicleType,
     String? vehicleNumber,
     String? licenseImagePath,
-    Map<String, dynamic>? fcmTokens,
   }) => UserProfile(
     uid: uid,
     name: name ?? this.name,
@@ -229,6 +219,5 @@ class UserProfile {
     vehicleType: vehicleType ?? this.vehicleType,
     vehicleNumber: vehicleNumber ?? this.vehicleNumber,
     licenseImagePath: licenseImagePath ?? this.licenseImagePath,
-    fcmTokens: fcmTokens ?? this.fcmTokens,
   );
 }

@@ -11,7 +11,6 @@ import '../models/intersection_point.dart';
 import 'overpass_signal_service.dart';
 import 'request_service.dart';
 import 'route_service.dart';
-import 'supabase_service.dart';
 import 'traffic_rtdb_service.dart';
 import 'user_service.dart';
 
@@ -257,7 +256,7 @@ class TrafficService {
     );
   }
 
-  /// Requests an escape: preempts the light green for the approach arm; notifies assigned officers via FCM.
+  /// Requests an escape: preempts the light green for the approach arm; officers are alerted in-app.
   Future<EmergencyEscapeResult> requestEmergencyEscape({
     required String intersectionId,
     String? dispatchId,
@@ -488,9 +487,6 @@ class TrafficService {
         intersectionName: intersection.name,
         latitude: intersection.latitude,
         longitude: intersection.longitude,
-        driverName: driverDisplayName,
-        distanceMeters: distance,
-        estimatedArrivalMinutes: arrivalMinutes,
       );
     });
 
@@ -519,11 +515,23 @@ class TrafficService {
       ),
     );
 
-    // Read status to confirm latch (board gives no ack); re-check once for mid-transition.
-    var state = await light.readStatus();
-    if (state == null || !state.ambulanceLatched) {
+    // Read status to confirm latch (board gives no ack); re-check once for
+    // mid-transition. A read failure means the board is unreachable, not that
+    // the escape failed — the command is already written.
+    Future<TrafficRtdbState?> readBoard() async {
+      try {
+        return await light.readStatus();
+      } on Exception {
+        return null;
+      }
+    }
+
+    var state = await readBoard();
+    // Re-check only when the read itself failed or a live board has not
+    // latched yet; a stale payload proves the board is dead, so don't wait.
+    if (state == null || (state.isFresh && !state.ambulanceLatched)) {
       await Future<void>.delayed(const Duration(seconds: 3));
-      state = await light.readStatus();
+      state = await readBoard();
     }
     final latched = state?.ambulanceLatched ?? false;
     final online = state?.isFresh ?? false;
@@ -540,20 +548,6 @@ class TrafficService {
       'boardApproachLight': approachLight,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-
-    if (plan.officersNotified > 0) {
-      unawaited(
-        _notifyEscapeViaSupabase(
-          alertId: plan.primaryId,
-          intersectionId: intersectionId,
-          intersectionName: plan.intersectionName,
-          driverName: plan.driverName,
-          approachDirection: plan.approachDirection,
-          distanceMeters: plan.distanceMeters,
-          estimatedArrivalMinutes: plan.estimatedArrivalMinutes,
-        ),
-      );
-    }
 
     return EmergencyEscapeResult(
       officersNotified: plan.officersNotified,
@@ -609,34 +603,6 @@ class TrafficService {
             });
           return alerts;
         });
-  }
-
-  Future<void> _notifyEscapeViaSupabase({
-    required String alertId,
-    required String intersectionId,
-    required String intersectionName,
-    required String driverName,
-    required String approachDirection,
-    required double distanceMeters,
-    required int estimatedArrivalMinutes,
-  }) async {
-    if (!supabaseReady) return;
-    try {
-      await sb.functions.invoke(
-        'notify-emergency-escape',
-        body: {
-          'alertId': alertId,
-          'intersectionId': intersectionId,
-          'intersectionName': intersectionName,
-          'driverName': driverName,
-          'approachDirection': approachDirection,
-          'distanceMeters': distanceMeters.round(),
-          'estimatedArrivalMinutes': estimatedArrivalMinutes,
-        },
-      );
-    } catch (_) {
-      // Optional free-tier Supabase Edge Function: ignore if not deployed yet.
-    }
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> alertsForOfficer(String uid) =>
@@ -768,9 +734,6 @@ class _EscapePlan {
     required this.intersectionName,
     required this.latitude,
     required this.longitude,
-    required this.driverName,
-    required this.distanceMeters,
-    required this.estimatedArrivalMinutes,
   });
 
   final String primaryId;
@@ -779,7 +742,4 @@ class _EscapePlan {
   final String intersectionName;
   final double latitude;
   final double longitude;
-  final String driverName;
-  final double distanceMeters;
-  final int estimatedArrivalMinutes;
 }

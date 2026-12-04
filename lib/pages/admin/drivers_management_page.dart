@@ -86,7 +86,11 @@ class _DriversManagementPageState extends State<DriversManagementPage>
               var docs = snapshot.data ?? [];
               switch (_filterIndex) {
                 case 1:
-                  docs = docs.where((u) => !u.isApproved).toList();
+                  // Rejected applications are not pending anymore.
+                  docs = docs
+                      .where((u) =>
+                          !u.isApproved && u.verificationStatus != 'REJECTED')
+                      .toList();
                   break;
                 case 2:
                   docs = docs.where((u) => u.isApproved).toList();
@@ -222,6 +226,7 @@ class _DriverCardState extends State<_DriverCard> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final bool isApproved = data['isApproved'] == true;
+    final bool isRejected = data['verificationStatus'] == 'REJECTED';
     final String name = data['name'] ?? 'Unknown';
     final String phone = data['phone'] ?? '–';
     final String city = data['city'] ?? '–';
@@ -229,8 +234,12 @@ class _DriverCardState extends State<_DriverCard> {
     final String vehicleNumber = data['vehicleNumber'] ?? '–';
     final String license = data['drivingLicense'] ?? '–';
 
-    final statusColor = isApproved ? AppColors.success : AppColors.warning;
-    final statusLabel = isApproved ? 'Verified' : 'Pending';
+    final statusColor = isApproved
+        ? AppColors.success
+        : (isRejected ? Colors.red : AppColors.warning);
+    final statusLabel = isApproved
+        ? 'Verified'
+        : (isRejected ? 'Rejected' : 'Pending');
 
     return Container(
       decoration: BoxDecoration(
@@ -433,7 +442,7 @@ class _DriverCardState extends State<_DriverCard> {
                           color: isApproved ? AppColors.warning : AppColors.success,
                           onTap: () => _doAction(
                             () => isApproved
-                                ? widget.adminService.rejectDriver(widget.uid, name: name)
+                                ? widget.adminService.revokeDriver(widget.uid, name: name)
                                 : widget.adminService.verifyDriver(widget.uid, name: name),
                           ),
                         ),

@@ -364,7 +364,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             onSeeAll: () => setState(() => _selectedTab = 3),
             tileBuilder: (doc) => _PendingHospitalTile(
               id: doc.id,
-              data: doc.data() as Map<String, dynamic>,
+              data: doc.data(),
               adminService: _adminService,
             ),
           ),
@@ -488,9 +488,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Widget _buildPendingSection({
     required String title,
-    required Stream<QuerySnapshot> stream,
+    required Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> stream,
     required VoidCallback onSeeAll,
-    required Widget Function(QueryDocumentSnapshot doc) tileBuilder,
+    required Widget Function(QueryDocumentSnapshot<Map<String, dynamic>> doc)
+        tileBuilder,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,7 +521,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ],
         ),
         8.heightBox,
-        StreamBuilder<QuerySnapshot>(
+        StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
           stream: stream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
@@ -529,7 +530,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            final docs = snapshot.data?.docs ?? [];
+            final docs = snapshot.data ?? const [];
             if (docs.isEmpty) {
               return _buildNoPending();
             }
@@ -909,7 +910,7 @@ class _PendingHospitalTileState extends State<_PendingHospitalTile> {
                   icon: Icons.cancel_rounded,
                   color: Colors.red,
                   onTap: () => _doAction(
-                    () => widget.adminService.deleteHospital(
+                    () => widget.adminService.rejectHospital(
                       widget.id,
                       name: name,
                     ),

@@ -9,7 +9,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/intersection_point.dart';
 import '../services/intersection_service.dart';
-import '../services/push_notification_service.dart';
 import '../services/traffic_rtdb_service.dart';
 import '../services/traffic_service.dart';
 
@@ -57,7 +56,6 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
   );
   bool _sending = false;
   bool _releasing = false;
-  final _pushService = PushNotificationService();
 
   @override
   void initState() {
@@ -106,7 +104,6 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
         if (mounted) _notice('Could not load intersections: $error');
       },
     );
-    unawaited(_pushService.registerForCurrentUser());
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isNotEmpty) {
       _alertsSub = _trafficService.activeAlertsForOfficer(uid).listen((alerts) {
@@ -196,7 +193,6 @@ class _SimpleTrafficPageState extends State<SimpleTrafficPage> {
     unawaited(_sub?.cancel());
     unawaited(_intersectionsSub?.cancel());
     unawaited(_alertsSub?.cancel());
-    _pushService.dispose();
     _mapController.dispose();
     _greenCtrl.dispose();
     _yellowCtrl.dispose();

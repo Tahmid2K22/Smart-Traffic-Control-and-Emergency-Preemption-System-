@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -169,10 +170,11 @@ class MapSearchService {
       durationMinutes = google.durationMinutes;
       trafficLevel = google.trafficLevel;
       trafficDelayMinutes = google.delayMinutes;
-    } on HttpException {
-      // keep OSRM estimate if Google unavailable
-    } on FormatException {
-      // ...or returns incomplete data
+    } on TimeoutException {
+      // Google was too slow: keep the OSRM estimate. A slow traffic lookup
+      // must never cost the caller its route.
+    } on Exception {
+      // ...or returned an HTTP/network error
     } on StateError {
       // ...or key is missing
     }

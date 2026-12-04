@@ -109,6 +109,7 @@ class UserService {
     bool? isApproved,
     String? roleNot,
     String? verificationStatus,
+    String? verificationStatusNot,
   }) async {
     if (!supabaseReady) return 0;
     var query = sb.from(_table).select('id');
@@ -118,6 +119,9 @@ class UserService {
     if (roleNot != null) query = query.neq('role', roleNot);
     if (verificationStatus != null) {
       query = query.eq('verification_status', verificationStatus);
+    }
+    if (verificationStatusNot != null) {
+      query = query.neq('verification_status', verificationStatusNot);
     }
     final rows = await query;
     return rows.length;
@@ -137,22 +141,6 @@ class UserService {
   Future<bool> isAdmin(String firebaseUid) async {
     final profile = await fetch(firebaseUid);
     return profile?.isAdmin ?? false;
-  }
-
-  /// Stores an FCM token for push delivery.
-  Future<void> addFcmToken(
-    String firebaseUid,
-    String token, {
-    required String platform,
-  }) async {
-    if (!supabaseReady || firebaseUid.isEmpty || token.isEmpty) return;
-    final profile = await fetch(firebaseUid);
-    final tokens = Map<String, dynamic>.from(profile?.fcmTokens ?? const {});
-    tokens[token] = {
-      'platform': platform,
-      'updatedAt': DateTime.now().toUtc().toIso8601String(),
-    };
-    await update(firebaseUid, {'fcm_tokens': tokens});
   }
 
   // ── Legacy Firestore import (one-time, safe to delete later) ─────────────
@@ -196,7 +184,6 @@ class UserService {
         'vehicle_type': data['vehicleType']?.toString(),
         'vehicle_number': data['vehicleNumber']?.toString(),
         'license_image_path': data['licenseImagePath']?.toString(),
-        'fcm_tokens': data['fcmTokens'] is Map ? data['fcmTokens'] : <String, dynamic>{},
         'created_at': createdAt is Timestamp
             ? createdAt.toDate().toUtc().toIso8601String()
             : null,

@@ -51,6 +51,15 @@ class RequestService {
     return DriverProfile.fromMap(response);
   }
 
+  /// Remove the dispatch row (rejected application); the account stays.
+  static Future<void> deleteDriverProfile(String firebaseUid) async {
+    if (!supabaseReady) return;
+    await sb
+        .from(SupabaseTables.drivers)
+        .delete()
+        .eq('firebase_uid', firebaseUid);
+  }
+
   static Future<void> setOnlineStatus({
     required String driverId,
     required bool isOnline,

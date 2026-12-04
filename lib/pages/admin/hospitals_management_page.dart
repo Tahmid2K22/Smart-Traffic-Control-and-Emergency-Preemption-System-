@@ -18,10 +18,10 @@ class _HospitalsManagementPageState extends State<HospitalsManagementPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final _adminService = AdminService();
-  late final Stream<QuerySnapshot> _pendingStream =
-      _adminService.pendingHospitalsStream();
-  late final Stream<QuerySnapshot> _allStream =
-      _adminService.allHospitalsStream();
+  late final Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      _pendingStream = _adminService.pendingHospitalsStream();
+  late final Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      _allStream = _adminService.allHospitalsStream();
 
   @override
   void initState() {
@@ -106,14 +106,14 @@ class _HospitalList extends StatelessWidget {
     required this.adminService,
   });
 
-  final Stream<QuerySnapshot> stream;
+  final Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> stream;
   final String emptyMessage;
   final IconData emptyIcon;
   final AdminService adminService;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: stream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -122,7 +122,7 @@ class _HospitalList extends StatelessWidget {
         if (snapshot.hasError) {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
-        final docs = snapshot.data?.docs ?? [];
+        final docs = snapshot.data ?? const [];
         if (docs.isEmpty) {
           return Center(
             child: Column(
@@ -148,7 +148,7 @@ class _HospitalList extends StatelessWidget {
           separatorBuilder: (_, _) => 12.heightBox,
           itemBuilder: (context, index) {
             final doc = docs[index];
-            final data = doc.data() as Map<String, dynamic>;
+            final data = doc.data();
             return _HospitalCard(
               id: doc.id,
               data: data,
@@ -204,13 +204,18 @@ class _HospitalCardState extends State<_HospitalCard> {
     final double lat = (data['lat'] as num?)?.toDouble() ?? 0.0;
     final double lon = (data['lon'] as num?)?.toDouble() ?? 0.0;
     final bool isApproved = data['isApproved'] as bool? ?? false;
+    final bool isRejected = data['isRejected'] == true;
     final List<String> services =
         List<String>.from(data['services'] as List? ?? []);
     final List<String> diagnoses =
         List<String>.from(data['diagnoses'] as List? ?? []);
 
-    final statusColor = isApproved ? AppColors.success : AppColors.warning;
-    final statusLabel = isApproved ? 'Approved' : 'Pending';
+    final statusColor = isApproved
+        ? AppColors.success
+        : (isRejected ? Colors.red : AppColors.warning);
+    final statusLabel = isApproved
+        ? 'Approved'
+        : (isRejected ? 'Rejected' : 'Pending');
 
     return Container(
       decoration: BoxDecoration(
