@@ -10,6 +10,7 @@ import '../models/request_model.dart';
 import '../services/request_service.dart';
 import '../services/deep_link_navigation_service.dart';
 import '../services/map_search_service.dart';
+import '../widgets/traffic_status_badge.dart';
 import 'chat_page.dart';
 import 'driver/intersection_search_page.dart';
 
@@ -39,6 +40,7 @@ class _TrackingPageState extends State<TrackingPage> {
   GoogleMapController? _mapController;
   final _mapSearchService = MapSearchService();
   Set<Polyline> _routePolylines = const {};
+  DrivingRoute? _activeRoute;
   String? _routeLoadedForId;
   int _nearbyDriverCount = 0;
   bool _updatingStatus = false;
@@ -200,6 +202,7 @@ class _TrackingPageState extends State<TrackingPage> {
       );
       if (!mounted || _request?.id != request.id) return;
       setState(() {
+        _activeRoute = route;
         _routePolylines = {
           Polyline(
             polylineId: const PolylineId('active-route'),
@@ -382,6 +385,7 @@ class _TrackingPageState extends State<TrackingPage> {
             },
             markers: _markers(),
             polylines: _routePolylines,
+            trafficEnabled: true,
             zoomControlsEnabled: false,
             myLocationButtonEnabled: false,
           ),
@@ -413,6 +417,7 @@ class _TrackingPageState extends State<TrackingPage> {
                       req: req,
                       isDriver: widget.isDriver,
                       nearbyDriverCount: _nearbyDriverCount,
+                      activeRoute: _activeRoute,
                       updatingStatus: _updatingStatus,
                       onCancel: _cancelTrip,
                     ),
@@ -430,12 +435,14 @@ class _StatusInfo extends StatelessWidget {
     required this.req,
     required this.isDriver,
     required this.nearbyDriverCount,
+    this.activeRoute,
     required this.updatingStatus,
     required this.onCancel,
   });
   final AmbulanceRequest req;
   final bool isDriver;
   final int nearbyDriverCount;
+  final DrivingRoute? activeRoute;
   final bool updatingStatus;
   final VoidCallback onCancel;
 
@@ -475,6 +482,29 @@ class _StatusInfo extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+
+        if (activeRoute != null &&
+            activeRoute!.trafficLevel != TrafficLevel.unknown) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TrafficStatusBadge(
+                trafficLevel: activeRoute!.trafficLevel,
+                delayMinutes: activeRoute!.trafficDelayMinutes,
+              ),
+              Text(
+                '${activeRoute!.distanceKm.toStringAsFixed(1)} km • ${activeRoute!.durationMinutes} min',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: AppColors.textGrey,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
 
         if (!isDriver && req.status == RequestStatus.pending) ...[
           Text(

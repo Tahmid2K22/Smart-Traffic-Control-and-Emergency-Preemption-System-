@@ -17,6 +17,7 @@ import '../services/map_search_service.dart';
 import '../services/places_api_service.dart';
 import '../services/request_service.dart';
 import '../services/user_service.dart';
+import '../widgets/traffic_status_badge.dart';
 import 'tracking_page.dart';
 
 class AmbulanceBookingScreen extends StatefulWidget {
@@ -76,6 +77,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
   bool _isRouting = false;
   double _routeDistanceKm = 0;
   int _routeDurationMinutes = 0;
+  TrafficLevel _trafficLevel = TrafficLevel.unknown;
+  int _trafficDelayMinutes = 0;
   int _routeRequestId = 0;
   int _selectedAmbulance = 0;
 
@@ -550,6 +553,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
       _isRouting = true;
       _routeDistanceKm = 0;
       _routeDurationMinutes = 0;
+      _trafficLevel = TrafficLevel.unknown;
+      _trafficDelayMinutes = 0;
     });
     try {
       final route = await _mapSearchService.getDrivingRoute(
@@ -568,6 +573,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
         };
         _routeDistanceKm = route.distanceKm;
         _routeDurationMinutes = route.durationMinutes;
+        _trafficLevel = route.trafficLevel;
+        _trafficDelayMinutes = route.trafficDelayMinutes;
       });
     } on Exception {
       if (mounted && requestId == _routeRequestId) {
@@ -575,6 +582,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
           _routePolylines = const {};
           _routeDistanceKm = 0;
           _routeDurationMinutes = 0;
+          _trafficLevel = TrafficLevel.unknown;
+          _trafficDelayMinutes = 0;
         });
         _showMessage('Unable to calculate the driving route right now.');
       }
@@ -741,6 +750,7 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
             polylines: _routePolylines,
             myLocationEnabled: _locationReady,
             myLocationButtonEnabled: false,
+            trafficEnabled: true,
             zoomControlsEnabled: false,
             mapToolbarEnabled: false,
           ),
@@ -801,6 +811,8 @@ class _AmbulanceBookingScreenState extends State<AmbulanceBookingScreen> {
                 selectedIndex: _selectedAmbulance,
                 distanceKm: _distanceKm,
                 durationMinutes: _routeDurationMinutes,
+                trafficLevel: _trafficLevel,
+                trafficDelayMinutes: _trafficDelayMinutes,
                 estimatedFare: _estimatedFare,
                 onPickupSubmitted: (value) => _geocode(value, isPickup: true),
                 onPickupChanged: (_) => _pickupEditedByUser = true,
@@ -840,6 +852,8 @@ class _TripPlanningSheet extends StatelessWidget {
     required this.selectedIndex,
     required this.distanceKm,
     required this.durationMinutes,
+    required this.trafficLevel,
+    required this.trafficDelayMinutes,
     required this.estimatedFare,
     required this.onPickupSubmitted,
     required this.onPickupChanged,
@@ -866,6 +880,8 @@ class _TripPlanningSheet extends StatelessWidget {
   final int selectedIndex;
   final double distanceKm;
   final int durationMinutes;
+  final TrafficLevel trafficLevel;
+  final int trafficDelayMinutes;
   final int estimatedFare;
   final ValueChanged<String> onPickupSubmitted;
   final ValueChanged<String> onPickupChanged;
@@ -1113,6 +1129,16 @@ class _TripPlanningSheet extends StatelessWidget {
               ),
             ],
           ),
+          if (distanceKm > 0 && trafficLevel != TrafficLevel.unknown) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TrafficStatusBadge(
+                trafficLevel: trafficLevel,
+                delayMinutes: trafficDelayMinutes,
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           SizedBox(
             height: 54,

@@ -388,6 +388,7 @@ class _NearbyPlacesPageState extends State<NearbyPlacesPage> {
     children: [
       GoogleMap(
         initialCameraPosition: CameraPosition(target: center, zoom: 11),
+        trafficEnabled: true,
         onMapCreated: (controller) => _mapController = controller,
         markers: _places
             .map(

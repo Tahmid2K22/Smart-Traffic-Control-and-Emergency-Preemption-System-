@@ -80,6 +80,7 @@ android/key.properties
 web/index.html
 
 # Firebase Secrets
+.secret.local
 lib/firebase_options.dart
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist

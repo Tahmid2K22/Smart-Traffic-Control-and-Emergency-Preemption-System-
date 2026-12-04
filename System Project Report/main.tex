@@ -1,0 +1,1117 @@
+\documentclass[a4paper,12pt]{report}
+
+
+\newcommand{\CourseName}{CSE 3200: System Development Project}
+\newcommand{\ProjectTitle}{E-Ambulance: Ambulance Management \& Emergency Traffic Preemption System}
+\newcommand{\AuthorA}{Tahmid Hossain Chowdhury Mahin}   \newcommand{\RollA}{2207109}
+\newcommand{\AuthorB}{Sheikh Ahad Al Nabil}   \newcommand{\RollB}{2207120}
+\newcommand{\SupervisorName}{Md. Sakhawat Hossain}
+\newcommand{\SupervisorRank}{Assistant Professor}
+\newcommand{\SupervisorDept}{Department of Computer Science and Engineering}
+\newcommand{\SupervisorUni}{Khulna University of Engineering \& Technology}
+\newcommand{\SubmissionDate}{09 December, 2026}
+
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}                    % Times-style text and maths
+\usepackage{pdfrender}                    % used for bold small caps on the cover
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{setspace}
+\usepackage{array}
+\usepackage{float}
+\usepackage{cite}                         % [1,2] style citations
+\usepackage[a4paper,left=1.2in,right=1.0in,top=1.2in,bottom=1.0in,
+footskip=0.6in,headheight=14pt,headsep=0.2in]{geometry}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{tocloft}
+\usepackage[hidelinks,plainpages=false,pdfpagelabels=false]{hyperref}
+
+
+%%  Times, 12 pt, justified, 1.5 line spacing.
+%%  (Word's "1.5 lines" with Times New Roman 12 pt ~ LaTeX stretch 1.43)
+\renewcommand{\normalsize}{\fontsize{12}{14.5}\selectfont}
+\setstretch{1.43}
+\setlength{\parindent}{0pt}
+%% Paragraph: space before 12 pt + after 6 pt (Word adds them = 18 pt).
+%% Reduce to 12pt here if you want tighter paragraphs.
+\setlength{\parskip}{18pt}
+\raggedbottom
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+%% Height of one "blank line" of 12 pt text at 1.5 spacing (used on cover pages)
+\newcommand{\BlankLines}[1]{\vspace{#1\dimexpr 20.7pt\relax}}
+
+%% Hint text (grey italics) -- delete these when you write your own content
+\newcommand{\hint}[1]{{\color{gray}\itshape [#1]}}
+
+
+%%  NUMBERING: chapters in Roman (CHAPTER I), sections as 1.1, 1.1.1
+
+\renewcommand{\thechapter}{\Roman{chapter}}
+\renewcommand{\thesection}{\arabic{chapter}.\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thefigure}{\arabic{chapter}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{chapter}.\arabic{table}}
+\renewcommand{\theequation}{\arabic{chapter}.\arabic{equation}}
+
+
+% Chapter:  "CHAPTER I" (14 pt bold, centred), 1 blank line,
+%           title (16 pt bold, centred), 2 blank lines.
+\titleformat{\chapter}[display]
+{\normalfont\bfseries\centering}
+{\fontsize{14}{16.8}\selectfont CHAPTER \thechapter}
+{20.7pt}
+{\fontsize{16}{19.2}\selectfont}
+\titlespacing*{\chapter}{0pt}{0pt}{41.4pt}
+
+% Un-numbered "front matter" headings (Acknowledgment, Abstract, Contents ...):
+% 16 pt bold, centred, 2 blank lines after.
+\titleformat{name=\chapter,numberless}[block]
+{\normalfont\bfseries\centering\fontsize{16}{19.2}\selectfont}{}{0pt}{}
+
+% Section: 14 pt bold, left, 12 pt before / 6 pt after
+\titleformat{\section}
+{\normalfont\bfseries\fontsize{14}{16.8}\selectfont}{\thesection}{1em}{}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+
+% Sub-section: 12 pt bold, left, 12 pt before / 6 pt after
+\titleformat{\subsection}
+{\normalfont\bfseries\fontsize{12}{14.4}\selectfont}{\thesubsection}{1em}{}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+
+\titleformat{\subsubsection}
+{\normalfont\bfseries\fontsize{12}{14.4}\selectfont}{\thesubsubsection}{1em}{}
+\titlespacing*{\subsubsection}{0pt}{12pt}{6pt}
+
+
+%%  FIGURES AND TABLES
+%%  Caption: 11 pt, centred, 12 pt before / 6 pt after.
+%%  Figure caption BELOW the figure, table caption ABOVE the table.
+%%  Floats go to the top or bottom of the page.
+
+\DeclareCaptionFont{elevenpt}{\fontsize{11}{12.65}\selectfont}
+\captionsetup{font=elevenpt,justification=centering,labelsep=colon,
+	aboveskip=12pt,belowskip=6pt}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\makeatletter
+\renewcommand{\fps@figure}{tb}
+\renewcommand{\fps@table}{tb}
+\makeatother
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+
+
+%%  CONTENTS / LIST OF TABLES / LIST OF FIGURES
+
+\makeatletter
+% entry type for un-numbered front matter lines (Title Page, Abstract, ...)
+\newcommand*{\l@front}{\@dottedtocline{1}{0em}{0em}}
+\makeatother
+
+% titles: 16 pt bold centred, 2 blank lines after
+\renewcommand{\cfttoctitlefont}{\hfill\normalfont\bfseries\fontsize{16}{19.2}\selectfont}
+\renewcommand{\cftloftitlefont}{\hfill\normalfont\bfseries\fontsize{16}{19.2}\selectfont}
+\renewcommand{\cftlottitlefont}{\hfill\normalfont\bfseries\fontsize{16}{19.2}\selectfont}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftbeforeloftitleskip}{0pt}
+\setlength{\cftbeforelottitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{0pt}
+\setlength{\cftafterloftitleskip}{0pt}
+\setlength{\cftafterlottitleskip}{0pt}
+
+\renewcommand{\cftaftertoctitle}{\hfill\par\vspace{20.7pt}%
+	\noindent\hfill{\normalfont\bfseries\normalsize PAGE}\par}
+\renewcommand{\cftafterloftitle}{\hfill\par\vspace{20.7pt}%
+	\noindent{\normalfont\bfseries\normalsize\makebox[1in][l]{Figure No.}Description\hfill Page}\par}
+\renewcommand{\cftafterlottitle}{\hfill\par\vspace{20.7pt}%
+	\noindent{\normalfont\bfseries\normalsize\makebox[1in][l]{Table No.}\hfill Page}\par}
+
+% remove the extra space between entries (spacing is controlled by 1.5 lines)
+\setlength{\cftbeforechapskip}{6pt}
+\setlength{\cftbeforesecskip}{6pt}
+\setlength{\cftbeforesubsecskip}{6pt}
+\setlength{\cftbeforefigskip}{6pt}
+\setlength{\cftbeforetabskip}{6pt}
+\setlength{\parskip}{0pt}   % (re-set to 18pt right after the lists, see below)
+
+% chapters: bold, "CHAPTER I   Introduction ..... 1"
+\renewcommand{\cftchapfont}{\normalfont\bfseries}
+\renewcommand{\cftchappagefont}{\normalfont\bfseries}
+\renewcommand{\cftchappresnum}{CHAPTER }
+\setlength{\cftchapindent}{0em}
+\setlength{\cftchapnumwidth}{1.25in}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftchapafterpnum}{\cftparfillskip}
+
+% sections: 0.5 in indent;  sub-sections: 1.0 in indent
+\setlength{\cftsecindent}{0.5in}
+\setlength{\cftsecnumwidth}{0.5in}
+\setlength{\cftsubsecindent}{1.0in}
+\setlength{\cftsubsecnumwidth}{0.6in}
+
+% lists of figures / tables
+\setlength{\cftfigindent}{0pt}
+\setlength{\cftfignumwidth}{1in}
+\setlength{\cfttabindent}{0pt}
+\setlength{\cfttabnumwidth}{1in}
+
+%% Helper macros 
+% Un-numbered front-matter chapter that also appears in the Contents
+\newcommand{\frontchapter}[1]{%
+	\chapter*{#1}\phantomsection\addcontentsline{toc}{front}{#1}}
+
+% Un-numbered back-matter chapter (References, Appendices): 14 pt bold centred
+\newcommand{\backchapter}[1]{%
+	\clearpage\phantomsection\addcontentsline{toc}{chapter}{#1}%
+	{\centering\bfseries\fontsize{14}{16.8}\selectfont\MakeUppercase{#1}\par}%
+	\vspace{20.7pt}}
+
+
+%%  REFERENCES: 12 pt, justified, 1.2 line spacing, 6 pt before/after,
+%%  numbered "1.", hanging indent 0.31 in
+
+\makeatletter
+\renewcommand\@biblabel[1]{#1.}
+\renewenvironment{thebibliography}[1]{%
+	\setstretch{1.15}%
+	\list{\@biblabel{\@arabic\c@enumiv}}%
+	{\labelwidth 0.31in \leftmargin 0.31in \labelsep 0pt
+		\itemindent 0pt \listparindent 0pt
+		\itemsep 12pt \parsep 0pt \topsep 0pt \parskip 0pt
+		\usecounter{enumiv}\let\p@enumiv\@empty
+		\renewcommand\theenumiv{\@arabic\c@enumiv}}%
+	\sloppy\clubpenalty4000\widowpenalty4000
+	\sfcode`\.\@m}
+{\def\@noitemerr{\@latex@warning{Empty `thebibliography' environment}}%
+	\endlist}
+\makeatother
+
+
+%%  PAGE STYLE: page number centred, 0.4 in from the bottom edge
+
+\pagestyle{plain}
+
+\begin{document}
+	
+	
+	%%  COVER PAGE  (no page number)
+	
+	\begin{titlepage}
+		\centering
+		{\bfseries\fontsize{14}{16.8}\selectfont \CourseName\par}
+		\vspace{0pt}
+		{\fontsize{18}{21.6}\selectfont\linespread{1.5}\selectfont\textpdfrender{TextRenderingMode=FillStroke,LineWidth=0.45pt}{\scshape\ProjectTitle}\par}
+		\BlankLines{2}
+		{\bfseries\fontsize{14}{16.8}\selectfont By\par}
+		\BlankLines{3}
+		{\bfseries\fontsize{14}{16.8}\selectfont \AuthorA\par}
+		{\fontsize{14}{16.8}\selectfont Roll: \RollA\par}
+		{\bfseries\fontsize{14}{16.8}\selectfont \&\par}
+		{\bfseries\fontsize{14}{16.8}\selectfont \AuthorB\par}
+		{\fontsize{14}{16.8}\selectfont Roll: \RollB\par}
+		\vfill
+		\includegraphics[width=1.0in,height=1.14in]{figures/kuet_logo.png}\par
+		\BlankLines{2}
+		{\setstretch{1.2}\bfseries\fontsize{12}{14.4}\selectfont
+			Department of Computer Science and Engineering\par
+			Khulna University of Engineering \& Technology\par
+			Khulna 9203, Bangladesh\par
+			\SubmissionDate\par}
+	\end{titlepage}
+	
+	
+	%%  FRONT MATTER  (Roman numerals, starts at i on the Title Page)
+	
+	\pagenumbering{roman}
+	
+	%% Title page (i) 
+	\phantomsection\addcontentsline{toc}{front}{Title Page}
+	\thispagestyle{plain}
+	\begin{center}
+		{\bfseries\fontsize{18}{21.6}\selectfont\linespread{1.5}\selectfont \ProjectTitle\par}
+		\BlankLines{3}
+		By\par
+		\BlankLines{2}
+		{\bfseries \AuthorA}\par
+		Roll: \RollA\par
+		\&\par
+		{\bfseries \AuthorB}\par
+		Roll: \RollB\par
+	\end{center}
+	\BlankLines{4}
+	
+	\noindent\begin{minipage}[b]{0.72\textwidth}
+		\setlength{\parskip}{0pt}%
+		{\bfseries Supervisor:}\par
+		\hspace*{0.8in}{\bfseries\SupervisorName}\par
+		\hspace*{0.8in}\SupervisorRank\par
+		\hspace*{0.8in}\SupervisorDept\par
+		\hspace*{0.8in}\SupervisorUni\par
+	\end{minipage}\hfill
+	\begin{minipage}[b]{1.5in}\centering
+		\setlength{\parskip}{0pt}%
+		\rule{1.3in}{0.4pt}\par Signature\par
+	\end{minipage}
+	
+	\vfill
+	\begin{center}
+		\setstretch{1.43}
+		Department of Computer Science and Engineering\par
+		Khulna University of Engineering \& Technology\par
+		Khulna 9203, Bangladesh\par
+		\SubmissionDate\par
+	\end{center}
+	\vspace{-6pt}
+	
+	%% Acknowledgment
+	\frontchapter{Acknowledgment}
+	\setlength{\parskip}{18pt}
+	\hspace*{0pt}All praise to the Almighty Allah, whose blessing and mercy allowed us to complete this project work. We are grateful for the valuable suggestions, advice, and sincere cooperation of our supervisor, Md. Sakhawat Hossain, Assistant Professor, Department of Computer Science and Engineering, Khulna University of Engineering \& Technology (KUET). His continuous encouragement, critical feedback, and technical insight throughout the development of E-Ambulance helped turn an initial concept into a working emergency ambulance management and traffic signal preemption system.
+	
+	We also thank the CSE 3200 course coordinator for setting up an engineering-focused framework with clear requirements, structured testing, and complete documentation, which kept the work disciplined beyond just building a prototype.
+	
+	We appreciate the developer communities behind Flutter, Firebase, Supabase, mapping services, and embedded microcontroller tooling, which gave us the foundation for E-Ambulance's dashboard and traffic-signal preemption firmware. Finally, we are grateful to the classmates and friends who tested early versions of the system and pointed out real-world edge cases and usability flaws.
+	
+	\BlankLines{2}
+	\hfill{\bfseries Authors}
+	
+	%% Abstract (iii) 
+	\frontchapter{Abstract}
+	In densely populated cities, ambulances are often delayed by traffic congestion, uncoordinated procedures, and fixed-cycle traffic signals at intersections. This project presents E-Ambulance, an emergency management and traffic signal preemption system that aims to reduce emergency response and transit times by coordinating patients, ambulance drivers, administrators, traffic officers, and intersection signal controllers. The system has two parts: a software application and embedded intersection controller firmware. The application provides role-based interfaces for users, drivers, hospital administrators, and traffic officers. It also includes driver registration with administrative approval, Bangladesh National ID (NID) verification, hospital management, and 999 emergency service integration. During an active emergency trip, the system tracks the ambulance by GPS, calculates the route on a map, and synchronizes data in real time through Firebase and Supabase.
+	To reduce delays at signalized junctions, the ambulance's active route is linked to the traffic-light firmware. When an ambulance approaches an intersection along its route, the system triggers signal preemption to give the emergency lane priority and notifies traffic officers of the incoming vehicle and its escape path.
+	
+	%% Contents (iv) 
+	\clearpage
+	\phantomsection\addcontentsline{toc}{front}{Contents}
+	\tableofcontents
+	
+	%% List of Tables 
+	\clearpage
+	\phantomsection\addcontentsline{toc}{front}{List of Tables}
+	\listoftables
+	
+	%% List of Figures
+	\clearpage
+	\phantomsection\addcontentsline{toc}{front}{List of Figures}
+	\listoffigures
+	
+	\setlength{\parskip}{18pt}
+	
+	
+	%%  MAIN MATTER  (Arabic numerals, starts at 1)
+	
+	\clearpage
+	\pagenumbering{arabic}
+	
+	
+	\chapter{Introduction}
+	\label{ch:intro}
+	
+	\section{Introduction}
+	In cities like Dhaka and Chittagong, an ambulance loses most of its time in traffic jams and at traffic signals, and the distance to the hospital matters less. Even when the driver knows exactly where to go, the signals on the way still follow fixed timings, so the ambulance has to wait behind other vehicles. On top of that, patients or people nearby often find it hard to book an ambulance quickly, find reliable service information, or contact the emergency service when something serious happens.
+	
+	E-Ambulance is designed to address both problems by making ambulance booking faster and giving ambulances priority at traffic signals. Normally these two things are handled separately, but the system connects them in one place. It has a mobile dashboard and firmware for the traffic lights at intersections.
+	
+	When an emergency request is placed, the system handles the work for both users and drivers. This includes driver registration and approval, NID verification, hospital management, and 999 emergency service integration. It also shows the live location of the ambulance and its route on a map. When the ambulance gets close to an intersection on its route, the system sends a signal so the traffic light clears the lane for the ambulance. It also informs the traffic officers about the incoming ambulance and the route it will take.
+	
+	The main goal of the project is to reduce the response time of ambulances. The system is a practical solution with both software and embedded hardware, and it connects patients, drivers, hospitals, and traffic signals in real time. 
+	
+	\section{Background / Problem Statement}
+	In big cities, reaching a hospital on time during an emergency is often harder than it should be. Heavy traffic, narrow roads, and a lack of coordination between callers, ambulance drivers, and hospitals cause major delays before a patient even gets treatment~\cite{hossain2022emergency}. A study on emergency medical services in Dhaka found that formal hospital ambulances are still underused and often take over an hour to get a patient to the hospital during daytime traffic~\cite{hossain2022emergency}.
+	
+	Part of the problem is that even when an ambulance is already on the road, traffic signals along its route keep running on fixed timers. In Intelligent Transportation Systems (ITS), this issue is handled using Emergency Vehicle Preemption (EVP), where an approaching ambulance's position and route are used to clear traffic lights ahead of it~\cite{ding2024v2x,duarte2023safesmart}. If ambulance dispatch and traffic signal preemption work together instead of separately, ambulances can spend less time stuck at red lights.
+	
+	
+	
+	
+	\section{Objectives}
+	\label{sec:objectives}
+	\begin{itemize}
+		\item To design and document an integrated smart ambulance management and IoT traffic preemption system that reduces emergency response times.
+		\item To streamline real-time emergency booking, nearby hospital discovery, and live ambulance tracking for patients and guests.
+		\item To implement role-based coordination and identity verification across patients, drivers, hospitals, traffic officers, and administrators.
+		\item To automate geofenced green-light signal preemption within a 1 km radius using Firebase Realtime Database and in-app traffic alerts.
+		\item To integrate fail-safe ESP32 traffic-light firmware with autonomous cycling, timers, and non-blocking network recovery.
+	\end{itemize}
+	
+	\section{Scope}
+	The scope of this project is the design, implementation, and documentation of an integrated smart ambulance management and IoT-based traffic signal preemption system. It is built on a Flutter application, a hybrid Firebase and Supabase backend, and an ESP32 traffic-light controller. The platform coordinates everyone involved in an emergency response: patients, guest users, ambulance drivers, hospital staff, traffic police officers, and system administrators. For end users and medical staff, the application provides real-time ambulance booking, nearby hospital and emergency service discovery, live GPS route tracking, in-app chat, and National ID (NID) verification for secure onboarding and accountability.
+	
+	To address urban traffic congestion during medical emergencies, the system includes a geofenced emergency escape mechanism. It lets ambulance drivers on an active ride trigger green-light preemption at intersections within a 1 km radius through Firebase Realtime Database. Assigned traffic officers receive alerts at the same time and can monitor or manually release intersections. On the hardware side, the ESP32 firmware keeps the signals cycling on its own, gives priority to emergency preemption commands, recovers from network loss without blocking, enforces a 90-second fail-safe timer, and releases the intersection automatically once the ambulance leaves the 1 km zone. The work is limited to software engineering, cloud database and function orchestration, and microcontroller firmware prototyping. It excludes integration with external government emergency call centers, hospital financial or billing systems, and high-voltage physical traffic-light installation.
+	
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{Project Scope Summary}
+		\begin{tabular}{|p{0.25\textwidth}|p{0.34\textwidth}|p{0.31\textwidth}|}
+			\hline
+			\textbf{Area} & \textbf{In Scope} & \textbf{Out of Scope} \\
+			\hline
+			Android Application & Android Flutter app for patients, guests, drivers, hospitals, traffic officers, and admins & Native iOS/Android standalone codebases outside Flutter \\
+			\hline
+			Emergency Management & Real-time ambulance booking, nearby hospital discovery, live GPS tracking, chat, and NID verification & Hospital billing, insurance processing, and electronic health records \\
+			\hline
+			Traffic Preemption & Geofenced 1 km green-light preemption via Firebase RTDB and alerts to assigned officers & Integration with external municipal or government 999 centers \\
+			\hline
+			IoT Hardware \& Firmware & ESP32 traffic-light controller prototype with autonomous cycling, manual release, and 90 s watchdog & High-voltage physical traffic-light installation and city-wide hardware deployment \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	
+	
+	\section{Unfamiliarity of the Problem / Topic / Solution}
+	
+	Existing literature on emergency medical services in Bangladesh highlights severe transit delays, uncoordinated dispatch procedures, and the underutilization of formal hospital ambulances \cite{hossain2022emergency}, yet these studies primarily focus on situational analysis rather than delivering an integrated technical solution. On the traffic engineering side, recent Emergency Vehicle Preemption (EVP) research explores advanced Vehicle-to-Everything (V2X) communication, deep reinforcement learning for connected autonomous vehicles \cite{ding2024v2x}, and conceptual 6G-based preemption architectures \cite{duarte2023safesmart}, while commercial solutions such as Miovision Opticom provide GPS, cloud, and infrared-based signal priority for municipal intersections \cite{miovision_opticom}. However, such approaches assume high-end vehicular autonomy, dedicated municipal signal hardware, or next-generation network infrastructure and remain largely disconnected from real-world ambulance booking, driver verification, and hospital coordination.
+	
+	The proposed E-Ambulance system is not derived from any single existing source. It combines emergency healthcare dispatch and practical IoT traffic preemption in one deployable platform designed for local urban conditions. Unlike conventional ride-hailing or standalone traffic-sensor prototypes, E-Ambulance coordinates patients, guest users, ambulance drivers, hospital administrators, and traffic police officers through a single Flutter application backed by National ID (NID) verification, nearby hospital discovery, and 999 service integration. It also links active-ride GPS tracking to low-cost ESP32 intersection controllers through Firebase Realtime Database, with green-light preemption starting about 1 km out. Targeted alerts go to officers, the signals cycle on their own when idle, the intersection releases automatically 5 seconds after the ambulance exits, and a 90-second hardware timer keeps the intersection safe.
+	
+	\section{Project Planning and Work Distribution}
+	The development of the E-Ambulance system was organized into iterative phases from September 2026 to December 2026, tracked using Git and GitHub version control between the two team members Tahmid Hossain Chowdhury Mahin (\texttt{Tahmid2K22}, Roll: 2207109) and Sheikh Ahad Al Nabil (\texttt{Nabil2207120}, Roll: 2207120) under the supervision of Md.\ Sakhawat Hossain. Feature branches and regular merges were used to develop the Flutter mobile application, hybrid Firebase/Supabase backend, and ESP32 traffic-light firmware in parallel without blocking integration.
+	
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{Project Development Phases Based on Git Commit History}
+		\begin{tabular}{|p{0.20\textwidth}|p{0.20\textwidth}|p{0.50\textwidth}|}
+			\hline
+			\textbf{Phase} & \textbf{Timeline} & \textbf{Key Deliverables} \\
+			\hline
+			Phase 1: Foundation \& Core UI & Sep 20 -- Sep 26, 2026 & Repository setup, Firebase Auth and Firestore integration, user login/registration, profile and activity pages, driver registration, and Google Maps API integration. \\
+			\hline
+			Phase 2: Role Dashboards & Oct 01 -- Oct 18, 2026 & Driver dashboard and live tracking, admin dashboard with driver approval and activity logs, hospital management pages, and initial traffic police role setup. \\
+			\hline
+			Phase 3: Hospital, Booking \& Firmware & Nov 02 -- Nov 18, 2026 & Hospital dashboard, nearby hospital search, ambulance booking system, intersection management, role authorization checks, and ESP32 traffic-light firmware with protocol and Firestore rules tests. \\
+			\hline
+			Phase 4: Preemption, NID \& 999 Services & Nov 21 -- Dec 01, 2026 & Geofenced ambulance signal preemption, route preemption and emergency escape logic, Supabase officer alerts, Bangladesh NID verification, 999 emergency service integration, and final bug fixes. \\
+			\hline
+		\end{tabular}
+	\end{table}
+	To ensure clear ownership and accountability across all modules, the team divided responsibilities according to the RACI matrix shown in Table~\ref{tab:raci_matrix}, where \textbf{R} denotes Responsible, \textbf{A} denotes Accountable, \textbf{C} denotes Consulted, and \textbf{I} denotes Informed.
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{Project Work Distribution (RACI Matrix)}
+		\label{tab:raci_matrix}
+		\begin{tabular}{|p{0.43\textwidth}|c|c|c|}
+			\hline
+			\textbf{Work Package / Module} & \textbf{Tahmid (2207109)} & \textbf{Nabil (2207120)} & \textbf{Supervisor} \\
+			\hline
+			Firebase Auth, User Profiles \& Email Verification & R, A & C & I \\
+			\hline
+			Google Maps, Nearby Hospitals \& Booking System & C & R, A & I \\
+			\hline
+			Admin Dashboard, Driver Approval \& Activity Logs & R, A & C & I \\
+			\hline
+			Hospital Dashboard, Registration \& 999 Services & C & R, A & I \\
+			\hline
+			Driver Dashboard, Live Tracking \& Route Preemption & R, A & C & I \\
+			\hline
+			Traffic Police Role \& Intersection Authorization & R & R, A & C \\
+			\hline
+			ESP32 Traffic-Light Firmware \& RTDB Preemption & R, A & C & C \\
+			\hline
+			NID Verification \& Emergency Escape Alerts & R, A & I & C \\
+			\hline
+			System Testing, Rules Verification \& Report Writing & R & R & A, C \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	Figure~\ref{fig:git_commits} illustrates the GitHub commit timeline and individual contribution metrics from September 2026 to December 2026. Based on the repository commit history, the specific responsibilities completed by each team member are summarized below:
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.95\textwidth]{"figures/git commits"}
+		\caption{GitHub Commit History and Contributor Activity}
+		\label{fig:git_commits}
+	\end{figure}
+	\noindent\textbf{Tahmid Hossain Chowdhury Mahin (\texttt{Tahmid2K22}, Roll: 2207109, 26 Commits):}
+	\begin{itemize}
+		\item Implemented Firebase Authentication, user registration, and profile management workflows.
+		\item Developed the Admin Dashboard, driver approval flow, admin activity logs, and hospital management pages.
+		\item Built the Driver Dashboard, live tracking, route preemption logic, and intersection handling for emergency escapes.
+		\item Integrated Bangladesh NID verification, emergency escape, and traffic officer alert triggers.
+		\item Developed the ESP32 traffic-light controller firmware and traffic light protocol.
+	\end{itemize}
+	\noindent\textbf{Sheikh Ahad Al Nabil (\texttt{Nabil2207120} / \texttt{ahad14345}, Roll: 2207120, 21 Commits):}
+	\begin{itemize}
+		\item Initialized the repository and configured Firebase and the driver registration module.
+		\item Integrated the Google Maps API, map search functionality, current location fixes, and nearby hospital discovery.
+		\item Developed the ambulance booking system, hospital dashboard, and hospital registration workflow.
+		\item Added the Traffic Police role, traffic control integrations, and BLE dependency fixes.
+		\item Integrated 999 emergency service information, admin panel 999 service maps, and resolved UI and booking bugs.
+	\end{itemize}
+	
+	\section{Applications of the Work}
+	The E-Ambulance system applies to urban healthcare, emergency response, and traffic management:
+	\begin{itemize}
+		\item Patients in congested cities can book verified ambulances, find nearby hospitals, and follow the ambulance's live GPS arrival without relying only on phone calls.
+		\item Municipal traffic authorities can clear signalized intersections ahead of active-ride ambulances through geofenced 1 km ESP32 signal preemption, which reduces transit delays in critical emergencies.
+		\item On-duty traffic officers receive real-time alerts and intersection release controls, so they can monitor approaching ambulances and manage the surrounding traffic safely.
+		\item Hospitals and ambulance operators get centralized driver approval, Bangladesh NID verification, activity logging, and real-time communication between patients, drivers, and hospital staff.
+		\item The platform brings 999 and fire service emergency contact directories and location-aware services into one place, which makes it adaptable for road accident response, disaster relief, and city-wide emergency networks.
+	\end{itemize}
+	
+	\section{Organization of the Project}
+	\begin{itemize}
+		\item Chapter I (Introduction): Introduces the E-Ambulance system, outlines the problem of ambulance and traffic delays, defines the project objectives and scope, explains why the solution is original, presents the project planning and RACI work distribution, and describes the practical applications of the work.
+		\item Chapter II (Related Works): Reviews mobile ambulance booking apps, commercial Emergency Vehicle Preemption (EVP) systems, and V2X/6G approaches, and compares them with the proposed system.
+		\item Chapter III (Methodology): Presents the system analysis, user roles, modules, data requirements, software and hardware tools, overall framework, and end-to-end operational workflow.
+		\item Chapter IV (Implementation and Discussions): Describes the experimental ESP32 hardware setup, software module implementation, objectives achieved, and chapter conclusions.
+		\item Chapter V (Societal, Health, Environment, Safety, Ethical, Legal and Cultural Issues): Discusses intellectual property, ethical considerations, safety measures, legal compliance, and environmental and operational impacts.
+		\item Chapter VI (Addressing Complex Engineering Problems and Activities): Summarizes the complex engineering problems and activities involved in developing the system.
+		\item Chapter VII (Conclusions): Summarizes the project outcomes, current limitations, and recommendations for future work.
+	\end{itemize}
+	
+	
+	\chapter{Related Works}
+	\label{ch:related}
+	
+	
+	\section{Introduction}
+	Pre-hospital emergency response depends on two things: how fast an ambulance is dispatched and how freely it can move through city roads. In densely populated cities in Bangladesh, chronic traffic congestion, uncoordinated dispatching, and fixed signal timing delay ambulances and put patients at risk~\cite{hossain2022emergency}. Researchers and industry have approached these bottlenecks from several directions, including assessments of local emergency medical services (EMS)~\cite{hossain2022emergency}, mobile booking applications~\cite{10913033}, commercial signal preemption hardware~\cite{miovision_opticom}, and connected autonomous vehicle architectures~\cite{ding2024v2x,duarte2023safesmart}.
+	
+	This chapter reviews the literature and commercial solutions relevant to emergency ambulance dispatch and traffic light preemption. Section~\ref{sec:related_works} examines five representative studies and systems: a regional EMS needs assessment~\cite{hossain2022emergency}, a smartphone-based dispatch platform~\cite{10913033}, a proprietary emergency vehicle preemption (EVP) deployment~\cite{miovision_opticom}, and two Vehicle-to-Everything (V2X) and 6G communication frameworks~\cite{ding2024v2x,duarte2023safesmart}. Section~\ref{sec:related_discussion} compares them in a summary table and identifies the technical and operational gaps that the proposed system addresses.
+	
+	\section{Related Works}
+	\label{sec:related_works}
+	
+	Several research studies and commercial systems have been developed to improve emergency medical response and reduce ambulance delays in urban traffic. These existing efforts can be grouped into three main areas: mobile ambulance booking applications, commercial traffic signal preemption systems, and next-generation vehicular communication approaches.
+	
+	\subsection{Mobile Ambulance Booking and Tracking Systems}
+	
+	To improve the dispatch process, Fahmi et al.~\cite{10913033} developed \textit{Smart Ambulance}, a mobile application for emergency ambulance booking, resource management, and real-time vehicle tracking. Using a smartphone interface, the system allows patients to request an ambulance and track its movement in real time, which helps shorten dispatch time and improve service usability. However, this solution is limited to the mobile application layer. It does not connect to physical traffic light controllers to clear congested intersections, does not send priority alerts to traffic police, and does not include user identity verification to prevent false or misused emergency requests.
+	
+	\subsection{Commercial Emergency Vehicle Preemption Systems}
+	
+	In many developed cities, emergency signal priority is handled by commercial hardware platforms such as Miovision's \textit{Opticom} Emergency Vehicle Preemption (EVP) system~\cite{miovision_opticom}. Opticom allows approaching emergency vehicles to request green signals at intersections ahead of them, helping clear queued vehicles and lowering the risk of collisions. Although Opticom has proven to be reliable in practice, it is a proprietary system that requires costly specialized equipment and municipal installation. This high cost makes it difficult to deploy widely in developing countries. Furthermore, Opticom focuses only on traffic signal priority and does not include ambulance booking, hospital coordination, or a unified multi-user dispatch platform.
+	
+	\subsection{V2X, Reinforcement Learning, and 6G-Based Approaches}
+	
+	More recent studies have explored advanced networking and artificial intelligence to optimize emergency vehicle movement. Ding et al.~\cite{ding2024v2x} proposed a framework combining Vehicle-to-Everything (V2X) communication with Deep Reinforcement Learning (DRL) to manage both traffic signal preemption and lane-changing behavior in connected autonomous transport systems. Their approach aims to reduce emergency vehicle travel time while keeping disruption to regular traffic as low as possible. In another study, Kochenborger Duarte et al.~\cite{duarte2023safesmart} introduced \textit{SafeSmart 6G}, which investigates how future 6G mobile networks can support fast and reliable traffic light preemption for emergency vehicles in smart cities.
+	
+	Although both works present strong technical ideas, they rely on infrastructure that is not currently available in most cities. The method proposed by Ding et al.~\cite{ding2024v2x} assumes the presence of V2X roadside infrastructure and connected autonomous vehicles, which do not match the mixed, non-autonomous traffic conditions of developing countries. Similarly, \textit{SafeSmart 6G}~\cite{duarte2023safesmart} depends on 6G networks that have not yet been deployed. Because of these requirements, neither approach provides a low-cost, immediately deployable solution that works over existing cellular, Wi-Fi, and microcontroller hardware.
+	
+	\section{Discussion}
+	\label{sec:related_discussion}
+	
+	Table~\ref{tab:related_works_comparison} summarizes the reviewed works and compares them with the proposed system in terms of core technology, key features, and main limitations.
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{Comparison of Existing Related Works and the Proposed System}
+		\label{tab:related_works_comparison}
+		\renewcommand{\arraystretch}{1.25}
+		\footnotesize
+		\begin{tabular}{|p{0.16\textwidth}|p{0.18\textwidth}|p{0.28\textwidth}|p{0.28\textwidth}|}
+			\hline
+			\textbf{Study / System} & \textbf{Technology Used} & \textbf{Key Features} & \textbf{Limitations} \\
+			\hline
+			Fahmi et al. (2024)~\cite{10913033} & Mobile application and GPS tracking & Provides emergency ambulance booking, live vehicle tracking, and route display. & Software-only system; no physical traffic signal control, no traffic police alerts, and no identity verification. \\
+			\hline
+			Miovision Opticom~\cite{miovision_opticom} & Proprietary EVP roadside and vehicle hardware & Reliable commercial traffic light preemption and transit signal priority. & Very high installation and maintenance cost; does not include public ambulance booking or hospital dispatch. \\
+			\hline
+			Ding et al. (2024)~\cite{ding2024v2x} & V2X communication and Deep Reinforcement Learning & Coordinates signal preemption and lane-changing maneuvers for emergency vehicles. & Depends on V2X roadside infrastructure and autonomous vehicles; not practical for mixed, non-autonomous traffic. \\
+			\hline
+			Duarte et al. (2023)~\cite{duarte2023safesmart} & Conceptual 6G wireless networking & Explores ultra-low-latency traffic light preemption for future smart cities. & Relies on 6G networks that are not yet commercially available. \\
+			\hline
+			\textbf{Proposed System} & \textbf{Flutter app, Firebase/Supabase, OpenStreetMap, and IoT traffic firmware} & \textbf{Combines multi-role dispatch (patient, driver, hospital, traffic police, admin), NID verification, live tracking, emergency alerts, and low-cost traffic light preemption.} & \textbf{Depends on internet connectivity at signal controllers (handled through local fallback timing in firmware).} \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	From Table~\ref{tab:related_works_comparison}, a clear gap can be seen across existing research and commercial solutions. Current systems either address mobile ambulance booking without controlling physical traffic signals, or focus strictly on signal preemption while relying on costly or futuristic infrastructure. Specifically, mobile booking platforms~\cite{10913033} help patients request an ambulance but cannot clear congested intersections; commercial platforms like Opticom~\cite{miovision_opticom} control traffic signals effectively but are too expensive for widespread use in developing cities and lack dispatch features; and advanced V2X or 6G approaches~\cite{ding2024v2x,duarte2023safesmart} require autonomous vehicles or next-generation networks that do not currently exist on local roads.
+	
+	The comparison shows that the proposed system combines emergency dispatch and physical traffic control in one platform, with four main contributions:
+	
+	\begin{enumerate}
+		\item Unlike standalone booking apps~\cite{10913033} or hardware-only signal controllers~\cite{miovision_opticom}, the proposed system connects patients, ambulance drivers, hospitals, traffic police, and administrators inside a single cross-platform Flutter application with real-time updates and in-app chat.
+		\item Instead of requiring proprietary roadside equipment~\cite{miovision_opticom}, V2X autonomous fleets~\cite{ding2024v2x}, or future 6G networks~\cite{duarte2023safesmart}, the system uses standard cellular or Wi-Fi connectivity, Firebase Realtime Database synchronization, and custom microcontroller firmware to control traffic lights at a lower cost.
+		\item To prevent misuse of emergency bookings and unauthorized signal overrides, the system includes National ID (NID) verification, role-based database security rules, and traffic officer account verification. Typical mobile ambulance prototypes~\cite{10913033} do not address these.
+		\item The platform integrates OpenStreetMap and Overpass signal discovery, live route tracking, and in-app emergency escape alerts for nearby traffic personnel, so it can operate in congested city traffic.
+	\end{enumerate}
+	
+	
+	\chapter{Methodology}
+	\label{ch:method}
+	
+	\section{Introduction}
+	This chapter explains how we planned, designed, built, and tested the Ambulance Dispatch and Traffic Preemption System: the development model, the steps we followed, the architecture, the tools, how the main parts work, and how we tested it.
+	
+	\section{Detailed Methodology}
+	The methodology covers planning and evaluating the \textit{Ambulance Management \& Emergency Traffic Preemption System}: identifying user requirements, analyzing technical needs, estimating costs, and understanding operational requirements. Together, these steps determine how the system is developed, how it works, and whether it is practical to implement in real-world situations.
+	
+	\section{System Analysis}
+	
+	This section describes the user roles, the system modules, the input data, and the software and hardware needed to develop and operate the system.
+	
+	\subsection{Categories of Users and User Roles}
+	
+	
+	
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{User roles and responsibilities}
+		\begin{tabular}{|p{0.30\textwidth}|p{0.60\textwidth}|}
+			\hline
+			\textbf{Category of User} & \textbf{What They Do in the System} \\
+			\hline
+			Patient / User & Registers and logs in, selects the ambulance type (Basic, ICU, Oxygen/Neonatal), sees the fare, books, tracks the ambulance, chats with the driver, and sees trip history. \\
+			\hline
+			Ambulance Driver & Registers with license and vehicle information, waits for admin approval, goes online or offline, sees real-time requests, accepts, arrives, completes or cancels the trip, shares GPS, chats with the user. \\
+			\hline
+			Traffic Police & Registers with police ID and assigned intersection, sets duty status, sees approaching ambulances, clears the alert, requests a signal override. \\
+			\hline
+			Hospital & Registers and gets approved by the admin, receives the incoming patient details. \\
+			\hline
+			Admin & Approves or rejects drivers, hospitals, and traffic police, manages users, watches bookings and statistics, keeps activity logs. \\
+			\hline
+			
+		\end{tabular}
+	\end{table}
+	
+	\subsection{System Modules}
+	
+	The system is divided into thirteen modules:
+	
+	\begin{enumerate}
+		\item Registration and login authentication for all user roles.
+		\item Role-based access control (Patient, Driver, Hospital, Traffic Police, Admin).
+		\item Ambulance booking with current location, pickup, and destination selection.
+		\item Ambulance category selection and automatic fare calculation.
+		\item Real-time live tracking of the dispatched ambulance.
+		\item Driver interactive dashboard (online/offline toggle, request queue, trip flow execution).
+		\item Real-time chat interface between patient/user and driver.
+		\item Route geometry analysis and dynamic signal identification along the path.
+		\item Automated proximity alerts to traffic police deployed near approaching intersections.
+		\item Signal override request handling and smart traffic light hardware control (ESP32).
+		\item Hospital registration and administrative verification workflow.
+		\item Centralized Admin dashboard, platform monitoring, and activity audit logs.
+		\item Patient and driver trip history logs.
+	\end{enumerate}
+	
+	\subsection{System Data Requirements (Input Data)}
+	
+	The system takes in the following input data:
+	
+	\begin{enumerate}
+		\item Patient Data: Full name, phone number, pickup location coordinates, destination location coordinates, selected ambulance type, National ID (NID).
+		\item Driver Data: Driving license credentials, vehicle registration information, real-time GPS location coordinates, NID, phone number.
+		\item Traffic Police Data: Official police ID, assigned intersection ID/location, current duty status.
+		\item Hospital Data: Institutional registration details, contact credentials, emergency department status.
+		\item Map \& Spatial Data: Polyline route data, calculated path distance, list of traffic signal coordinates along the route.
+		\item Fare Data: Base rates per ambulance type, distance multiplier rates, and dynamic fare rules.
+	\end{enumerate}
+	
+	\subsection{Software and Hardware Requirements}
+	
+	The platform uses the following software technologies and hardware components:
+	
+	\textbf{Software Tools:}
+	\begin{itemize}
+		\item Flutter and Dart: Cross-platform framework for user, driver, hospital, admin, and police mobile applications.
+		\item Firebase (Auth, Firestore, Realtime Database): User authentication, intersection records, emergency alerts, admin activity logs, and live traffic-light control.
+		\item Supabase (PostgreSQL): User profiles and roles, ambulance dispatch, driver queue, live GPS coordinates, in-app chat, and NID verification records.
+		\item Google Maps API \& Geolocation: Mapping display, route polylines, and distance calculations.
+		\item OpenStreetMap with Overpass API: Fetching spatial intersection nodes and traffic signals along the generated route.
+		\item Real-Time Database: Managing live intersection state data and active traffic light status.
+	\end{itemize}
+	
+	\textbf{Hardware Components:}
+	\begin{itemize}
+		\item ESP32 Microcontroller \& Traffic Light System: Embedded hardware unit installed at physical or prototype intersections to control signal overrides via network requests.
+		\item Android Smartphones: Target mobile end-user devices for drivers, patients, and traffic personnel.
+	\end{itemize}
+	
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{Cost items of running the business}
+		\begin{tabular}{|p{0.55\textwidth}|p{0.35\textwidth}|}
+			\hline
+			\textbf{Cost Item} & \textbf{Type} \\
+			\hline
+			Cloud services (Firebase, Supabase) & Monthly, grows with users \\
+			\hline
+			Google Maps usage & Monthly, grows with trips \\
+			\hline
+			Development and maintenance team & Monthly \\
+			\hline
+			Operations, driver verification, customer support (24/7) & Monthly \\
+			\hline
+			ESP32 controllers and installation at intersections & One time \\
+			\hline
+			Marketing and driver onboarding & Launch and ongoing \\
+			\hline
+			Legal, license, and insurance & Initial and annual \\
+			\hline
+			Payment gateway charges & Per transaction \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	
+	\subsection{Overall Framework / Flowchart}
+	The \textit{Ambulance Management \& Emergency Traffic Preemption System} is a four-layer cyber-physical framework. It connects mobile emergency dispatch, geospatial routing, hybrid cloud orchestration, and embedded roadside signal control in a single real-time pipeline, and it coordinates all stakeholders and hardware nodes through shared state synchronization and role-based security boundaries.
+	
+	\subsection{Architectural Layers}
+	
+	\begin{enumerate}
+		\item Multi-Role Client Layer (Flutter Application): The front end is implemented as a cross-platform Flutter application supporting five distinct user roles: \textit{Patient}, \textit{Ambulance Driver}, \textit{Hospital}, \textit{Traffic Police}, and \textit{Administrator}. Each role has its own interface: patients book ambulances, verify their identity, and track live arrival; drivers accept dispatches, navigate routes, and trigger intersection preemption; hospitals manage incoming emergency coordination; verified traffic officers monitor assigned junctions and issue manual overrides; and administrators manage user approvals, driver verification, and the intersection directory.
+		
+		\item Geospatial Routing and Signal Discovery Layer: To support accurate navigation and junction targeting, the client integrates Google Maps and the Google Directions API to compute driving polylines, estimated distances, and along-route intersection alignment. In parallel, the system queries OpenStreetMap via the Overpass API to discover road traffic signals along active routes, complemented by an administrator-managed intersection directory indexed by geographic coordinates and Plus Codes.
+		
+		\item Hybrid Cloud Backend Layer: The backend combines Firebase and Supabase to balance real-time IoT responsiveness with structured relational management:
+		\begin{itemize}
+			\item Firebase Services: Firebase Authentication manages unified user identities across all platforms. Cloud Firestore stores intersection records and emergency alerts protected by role-based security rules, while Firebase Realtime Database acts as the low-latency bridge between the mobile app and roadside signal controllers.
+			\item Supabase Services: Supabase PostgreSQL stores structured relational tables for user profiles, driver availability, live coordinates, ambulance requests, and National ID (NID) verification records (\texttt{nid\_records}), with Realtime replication streaming trip state transitions (\texttt{pending} $\rightarrow$ \texttt{accepted} $\rightarrow$ \texttt{en\_route} $\rightarrow$ \texttt{arrived} $\rightarrow$ \texttt{completed}).
+		\end{itemize}
+		
+		\item Embedded Roadside Preemption Layer (ESP32 Controller): At each equipped four-way intersection, an ESP32 microcontroller drives the North, East, South, and West signal heads. Using a TLS-encrypted persistent Server-Sent Events (SSE) stream connected to Firebase Realtime Database, the controller receives preemption and release commands immediately without polling and publishes live phase states alongside a 5-second liveness heartbeat. Built-in safety logic enforces mandatory \texttt{yellow $\rightarrow$ all-red $\rightarrow$ green} transitions, command deduplication, a 90-second preemption watchdog, and autonomous \texttt{AUTO} cycling whenever network connectivity is unavailable.
+	\end{enumerate}
+	
+	\subsection{End-to-End Operational Workflow}
+	
+	During an active emergency, data flows continuously across the four layers in five coordinated stages:
+	
+	\begin{enumerate}
+		\item Verified Emergency Request: A patient authenticates through Firebase Auth, completes Bangladeshi NID verification against Supabase records, and submits an ambulance booking with pickup and hospital destination coordinates.
+		\item Dispatch and Live Tracking: Nearby approved drivers receive the pending request in real time. Once a driver accepts, Supabase synchronizes the trip status and continuous GPS telemetry so both the patient and hospital can monitor the ambulance live on the map and communicate via in-app chat.
+		\item Approach Detection and Preemption Trigger: As the ambulance proceeds along the computed route, the driver application monitors proximity and approach heading relative to registered intersections. Within the geofenced trigger zone (approximately 1~km), the driver initiates an emergency escape request for the corresponding approach direction.
+		\item Parallel Signal Clearance and Police Alerting: The system writes an \texttt{ambulance} preemption command to Firebase Realtime Database and records an alert in Cloud Firestore. The ESP32 safely transitions and latches the ambulance's approach green while holding all conflicting directions red, and assigned traffic officers view the active alert in the app with the approaching direction, distance, and estimated arrival time.
+		\item Automatic Release and Recovery: Once the ambulance clears the 1~km ring (or upon manual release by the driver, a traffic officer, or the 90-second firmware watchdog), a \texttt{release} command restores normal \texttt{AUTO} signal cycling, and the trip concludes upon arrival at the destination hospital.
+	\end{enumerate}
+	
+	Figure~\ref{fig:sequence_diagram} shows the end-to-end interaction sequence across the client applications, backend services, mapping APIs, and roadside signal controller.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{"figures/sequence diagram.png"}
+		\caption{System Sequence Diagram for Emergency Dispatch and Traffic Preemption}
+		\label{fig:sequence_diagram}
+	\end{figure}
+	
+	
+	\section{Conclusion}
+	We designed and implemented the \textit{Ambulance Management \& Emergency Traffic Preemption System}, an affordable cyber-physical platform that links emergency ambulance dispatch to real-time traffic signal priority. It combines a multi-role Flutter mobile application, a hybrid Firebase and Supabase backend with National ID verification and live traffic alerts for traffic police, and an ESP32-based four-way traffic light controller that communicates over a secure Server-Sent Events stream. Experimental testing on the bench-scale prototype confirmed reliable green-light preemption within a geofenced approach radius, deterministic safety transitions, a 90-second release watchdog, and autonomous fallback cycling during network outages. Future work includes multi-intersection green-wave coordination and integration with municipal infrastructure.
+	
+	
+	\chapter{Implementation and Discussions}
+	\label{ch:results}
+	
+	\section{Introduction}
+	This chapter describes how the \textit{Ambulance Management \& Emergency Traffic Preemption System} was implemented. The goal was to turn the proposed multi-stakeholder dispatch and signal priority model into an end-to-end cyber-physical prototype that can operate under realistic urban traffic and network conditions.
+	
+	The implemented system has three integrated layers: a mobile application, a hybrid cloud backend, and an embedded traffic signal controller. On the client side, a Flutter application provides dedicated interfaces and workflows for five user roles: patients, ambulance drivers, hospitals, traffic police officers, and system administrators. On the backend, Firebase services (Authentication, Cloud Firestore, and Realtime Database) work alongside Supabase (PostgreSQL and National ID verification) to handle real-time trip coordination, role-based access enforcement, and live in-app emergency alerting. Geospatial routing and intersection mapping are supported through OpenStreetMap, the Overpass API, and Google Maps services.
+	
+	At the physical roadside layer, an ESP32 microcontroller running custom traffic light firmware connects to Firebase Realtime Database over secure Wi-Fi using a persistent Server-Sent Events (SSE) stream. This allows the signal controller to receive low-latency preemption commands when an active ambulance approaches within a geofenced radius of an intersection, while keeping an autonomous fallback signal cycle running whenever network connectivity is unavailable.
+	
+	
+	\section{Experimental Setup}
+	To evaluate the physical signal preemption capability of the \textit{Ambulance Management \& Emergency Traffic Preemption System} without modifying live municipal infrastructure, a bench-scale four-way intersection prototype was constructed around an ESP32 microcontroller. The prototype models a standard four-approach urban junction (North, East, South, and West) and is mapped in software to a registered intersection record (\texttt{khulna\_royal\_mor}).
+	
+	\subsection{Hardware Configuration and Pin Mapping}
+	
+	The hardware testbed consists of an ESP32 development board driving twelve light-emitting diodes (LEDs), three per approach (Red, Yellow, and Green). Each LED is controlled directly via a dedicated digital GPIO output configured as active-high. Table~\ref{tab:esp32_pinout} lists the GPIO pin assignments used in the setup.
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{ESP32 GPIO Pin Mapping for the Four-Way Traffic Light Prototype}
+		\label{tab:esp32_pinout}
+		\renewcommand{\arraystretch}{1.2}
+		\begin{tabular}{|l|c|c|c|}
+			\hline
+			\textbf{Intersection Approach} & \textbf{Red LED} & \textbf{Yellow LED} & \textbf{Green LED} \\
+			\hline
+			North & GPIO 25 & GPIO 26 & GPIO 27 \\
+			\hline
+			East  & GPIO 14 & GPIO 32 & GPIO 33 \\
+			\hline
+			South & GPIO 18 & GPIO 19 & GPIO 21 \\
+			\hline
+			West  & GPIO 22 & GPIO 23 & GPIO 13 \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	\subsection{Cloud Communication and Telemetry Architecture}
+	
+	The ESP32 firmware is developed using the Arduino framework with the \texttt{WiFiClientSecure} and \texttt{ArduinoJson} libraries. Over a 2.4~GHz Wi-Fi connection, the controller establishes a TLS-encrypted connection to Firebase Realtime Database, verifying the server certificate against an embedded Google Trust Services Root R1 CA certificate. Once connected to Wi-Fi, the controller also synchronizes its system clock via NTP (\texttt{pool.ntp.org} and \texttt{time.nist.gov}) using the Bangladesh local timezone (GMT+6).
+	
+	To minimize latency and database read overhead, the microcontroller maintains a single persistent Server-Sent Events (SSE) stream on the \texttt{traffic/<intersection\_id>/command} node rather than polling periodically. Incoming preemption or override commands are received as soon as the mobile application writes to the node. In the reverse direction, the controller publishes its current mode, phase, per-approach light states, and active priority flag to \texttt{traffic/<intersection\_id>/status} whenever a state transition occurs, accompanied by a periodic liveness heartbeat every 5~seconds.
+	
+	\subsection{Signal Timing, Preemption Logic, and Fail-Safe Mechanisms}
+	
+	During normal operation, the controller runs an autonomous sequential cycle (\texttt{AUTO} mode) rotating through North, East, South, and West. For bench testing, the default phase durations are configured to 3~seconds for green, 3~seconds for yellow, and 3~seconds for all-red clearance. Several deterministic safety mechanisms are enforced directly in firmware:
+	
+	\begin{itemize}
+		\item Safe Phase Transitions: The controller boots into an all-red clearance state and guarantees that at most one approach is non-red at any instant. Every change of active direction passes through a mandatory \texttt{yellow $\rightarrow$ all-red $\rightarrow$ green} sequence.
+		\item Emergency Preemption Latch: When an active ambulance enters the geofenced radius (approximately 1~km) in the mobile app and triggers an \texttt{ambulance} command for its approach, the controller safely transitions that arm to green while holding all conflicting approaches red. While latched, manual traffic officer overrides are ignored. The latch clears either upon receiving a \texttt{release} command (automatically when the ambulance exits the zone, or manually by the driver/officer) or automatically when a 90-second safety watchdog expires.
+		\item Command Deduplication: Each command carries a millisecond timestamp identifier, and the firmware discards any command whose ID is less than or equal to the last processed ID, preventing replayed commands after network reconnects.
+		\item Non-Blocking Offline Resilience: The autonomous signal cycle starts before Wi-Fi association is attempted, and all network operations are strictly time-bounded (2~seconds for TCP connection, 4~seconds for TLS handshake, and 1~second for I/O reads). If Wi-Fi or internet connectivity is lost, the intersection continues cycling safely in \texttt{AUTO} mode without stalling.
+	\end{itemize}
+	
+	
+	
+	\section{Implementation and Results}
+	
+	\subsection{Software Implementation}
+	The software layer of the \textit{E-Ambulance} platform is implemented as a cross-platform Flutter application backed by Firebase and Supabase services.
+	
+	\subsubsection{Authentication and Role-Based Routing}
+	User identity and session state are managed by Firebase Authentication via \texttt{AuthService}, while profile attributes, role assignments (\texttt{user}, \texttt{driver}, \texttt{hospital}, \texttt{traffic\_\allowbreak police}, and \texttt{admin}), and approval flags are persisted in the Supabase \texttt{users} table via \texttt{UserService}. On startup, \texttt{AuthGate} listens to \texttt{authStateChanges()}; unauthenticated visitors enter guest mode, whereas signed-in users pass through \texttt{\_ProfileGate}, which streams their profile in real time and routes them to their role-specific dashboard, or holds unapproved drivers, hospitals, and unverified traffic officers on pending-verification screens until an administrator approves them. Figure~\ref{fig:patient_home_profile} shows the patient home dashboard and account profile screen.
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.36\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/app dashboard.jpg"}
+		\end{minipage}\hspace{0.04\textwidth}%
+		\begin{minipage}[t]{0.36\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/profile.jpg"}
+		\end{minipage}
+		\caption{Patient Home Dashboard and Account Profile Screen}
+		\label{fig:patient_home_profile}
+	\end{figure}
+	
+	\subsubsection{Hospital Discovery, Routing, and Live Traffic Detection}
+	Nearby hospital and pharmacy discovery within a 15~km radius is handled by \texttt{Places\allowbreak ApiService}, which queries native Google Places first and falls back to OpenStreetMap (Nominatim and Overpass API) if unavailable. Public 999 emergency contacts (police, fire, and medical services) are retrieved from the Firestore \texttt{emergency\_\allowbreak services} collection via \texttt{EmergencyService\allowbreak DirectoryService}. For navigation, \texttt{MapSearchService} fetches driving polylines and distances from OSRM while querying the Google Directions API (\texttt{departure\_\allowbreak time=now}) to compare normal duration against \texttt{duration\_\allowbreak in\_\allowbreak traffic}, classifying live congestion as \textit{Clear traffic}, \textit{Moderate traffic}, or \textit{Heavy traffic jam} with estimated delay minutes. Figure~\ref{fig:nearby_services} illustrates the nearby hospital, nearby pharmacy, and 999 emergency service screens.
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/nearby hospitals.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/nearby pharmacies.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/photo_2026-12-04_01-32-52.jpg"}
+		\end{minipage}
+		\caption{Nearby Hospitals, Nearby Pharmacies, and 999 Emergency Services Screens}
+		\label{fig:nearby_services}
+	\end{figure}
+	
+	\subsubsection{Real-Time Ambulance Dispatch, Tracking, and In-App Chat}
+	During booking, the booking module computes an upfront estimated fare ($\text{base fare} + \text{distance}_{\text{km}} \times \text{rate}$) across three tiers (Basic Ambulance, ICU Ambulance, and Oxygen/\allowbreak Neonatal) and inserts a \texttt{pending} trip into the Supabase \texttt{requests} table via \texttt{RequestService}. A progressive dispatch filter expands the nearby online-driver search radius from 5~km to 10~km, 20~km, and 50~km over 60~seconds and expires unclaimed requests after 10~minutes. Once an online driver accepts, Supabase Realtime streams trip state transitions (\texttt{accepted} $\rightarrow$ \texttt{en\_\allowbreak route} $\rightarrow$ \texttt{arrived} $\rightarrow$ \texttt{completed}), live driver GPS updates from \texttt{drivers}, and chat messages between patient and driver stored in the \texttt{messages} table. Figures~\ref{fig:booking_activity} and~\ref{fig:driver_dashboard} show the patient booking and activity interfaces alongside the driver dashboard and earnings log.
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/photo_2026-12-04_01-32-57.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/ambulance booking.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/photo_2026-12-04_01-33-00.jpg"}
+		\end{minipage}
+		\caption{Trip Planner, Ambulance Tier Selection with Fare Estimate, and Completed Booking History}
+		\label{fig:booking_activity}
+	\end{figure}
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.36\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/driver dashboard.jpg"}
+		\end{minipage}\hspace{0.04\textwidth}%
+		\begin{minipage}[t]{0.36\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/activity and earning of a driver.jpg"}
+		\end{minipage}
+		\caption{Driver Dashboard and Trip Activity and Earnings Screen}
+		\label{fig:driver_dashboard}
+	\end{figure}
+	
+	\subsubsection{Route-Aware Geofenced Signal Preemption}
+	Automatic and manual intersection preemption are coordinated by \texttt{RouteService}, the driver dashboard, \texttt{TrafficService}, and \texttt{TrafficRtdbService}. Given Google Directions step polylines, \texttt{RouteService.locate()} projects intersections onto the active route using an equirectangular coordinate frame to measure along-route distance and cross-track offset. When an armed driver on an active trip approaches within 1,000~m ahead of an on-route junction (cross-track offset $\le 80$~m, falling back to straight-line radius if routing is unavailable), the app computes the compass approach arm (\texttt{north}, \texttt{east}, \texttt{south}, or \texttt{west}) and writes an \texttt{ambulance} command with a server timestamp to Firebase Realtime Database (\texttt{traffic/\allowbreak<intersection\_id>/\allowbreak command}). It verifies controller latching via the 5-second status heartbeat (\texttt{traffic/\allowbreak<intersection\_id>/\allowbreak status}) and sends a \texttt{release} command automatically once the ambulance crosses the junction (+30~m tolerance) or exits the 1~km zone. Figure~\ref{fig:driver_intersections} shows the driver intersection list with live distances and the 1~km emergency escape trigger.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.36\textwidth]{"figures/live intersections show in driver.jpg"}
+		\caption{Driver Intersections Screen Showing Live Distance and 1~km Emergency Escape Gate}
+		\label{fig:driver_intersections}
+	\end{figure}
+	
+	\subsubsection{Traffic Officer Alerting and Signal Control}
+	When a driver triggers an Emergency Escape, \texttt{TrafficService} executes an atomic Firestore transaction that verifies driver approval, active trip ownership, GPS accuracy ($\le 100$~m), and a 1-minute duplicate-request cooldown before writing audit and per-officer alert documents in \texttt{emergency\_\allowbreak alerts}. In \texttt{SimpleTrafficPage}, assigned officers receive these live in-app alerts with ETA and approach direction, monitor real-time intersection LED states, and can manually override or release preemption (Figure~\ref{fig:traffic_police_control}).
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.36\textwidth]{"figures/traffic pollice light control.jpg"}
+		\caption{Traffic Police Signal Control Interface with Four-Way Light Status and Cycle Controls}
+		\label{fig:traffic_police_control}
+	\end{figure}
+	
+	\subsubsection{Automated Bangladesh NID Verification}
+	Identity verification is implemented in \texttt{NidService} using a two-stage pipeline. First, an uploaded front-side card photo (maximum 4~MB) is base64-encoded and sent to Groq's vision chat-completions API with a structured JSON prompt that rejects back-side photos, screenshots, sample cards, or edited images while extracting \texttt{name\_en}, \texttt{name\_bn}, date of birth, and the 10-, 13-, or 17-digit \texttt{nid\_number}. Second, the extracted values are queried against the Supabase \texttt{nid\_\allowbreak records} table, requiring an exact normalized word-for-word name match and date-of-birth match before verification succeeds (Figure~\ref{fig:nid_verification}).
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.36\textwidth]{"figures/nid_verification.jpg"}
+		\caption{Registration Screen Showing Automated Bangladesh NID Extraction and Verification}
+		\label{fig:nid_verification}
+	\end{figure}
+	
+	\subsubsection{Hospital, Admin, and Audit Workflows}
+	Institutional onboarding and platform governance are managed by \texttt{HospitalService} and \texttt{AdminService}. Newly registered hospitals have their addresses geocoded and are recorded in both Firestore (\texttt{hospitals}) and Supabase (\texttt{users}) in an unapproved state until reviewed. From the admin dashboard, administrators approve or reject drivers and hospitals, assign verified traffic police officers to registered intersections, maintain the 999 emergency services directory, and record every administrative action in an immutable Firestore \texttt{admin\_logs} audit trail. Figures~\ref{fig:hospital_onboarding},~\ref{fig:admin_management}, and~\ref{fig:admin_controls_logs} show the hospital registration, admin management, and audit log screens.
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.36\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/hospital reg form.jpg"}
+		\end{minipage}\hspace{0.04\textwidth}%
+		\begin{minipage}[t]{0.36\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/Hospital approval.jpg"}
+		\end{minipage}
+		\caption{Hospital Registration Form and Admin Hospital Approval Screen}
+		\label{fig:hospital_onboarding}
+	\end{figure}
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/photo_2026-12-04_01-32-47.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/admin dashboard.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/admin driver management.jpg"}
+		\end{minipage}
+		\caption{Admin Panel Overview, Intersection Management Shortcut, and Driver Verification View}
+		\label{fig:admin_management}
+	\end{figure}
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/admin user management.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/managing services by admin.jpg"}
+		\end{minipage}\hfill
+		\begin{minipage}[t]{0.30\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{"figures/admin logs.jpg"}
+		\end{minipage}
+		\caption{Admin User Role Assignment, 999 Service Management, and Activity Audit Logs}
+		\label{fig:admin_controls_logs}
+	\end{figure}
+	
+	
+	\subsection{Objectives Achieved}
+	All five project objectives defined in Chapter~\ref{ch:intro} (Section~\ref{sec:objectives}) were achieved and verified through the mobile application, cloud backend, and ESP32 traffic-light prototype:
+	\begin{enumerate}
+		\item Integrated Smart Ambulance Management and IoT Traffic Preemption:
+		The end-to-end architecture was designed, implemented, and documented by unifying emergency ambulance dispatch and physical traffic-signal priority within a single Flutter application, hybrid Firebase/Supabase backend, and ESP32 intersection controller. Active-ride GPS updates directly drive route-aware signal preemption, so ambulance booking and intersection clearance are no longer separate steps.
+		\item Streamlined Emergency Booking, Hospital Discovery, and Live Tracking:
+		Patients and guest users can search nearby hospitals and emergency services (including 999 support), calculate driving routes with distance, ETA, and live traffic congestion status, submit real-time ambulance requests with automatic dispatch-radius expansion, and monitor the assigned ambulance on an interactive Google Map with in-app chat.
+		\item Role-Based Coordination and Identity Verification:
+		Dedicated, role-gated dashboards and workflows were implemented for patients, guest users, ambulance drivers, hospital staff, traffic police officers, and administrators. Account security and accountability are enforced through Firebase Authentication, Firestore and RTDB security rules, admin approval workflows, and automated Bangladesh National ID (NID) verification.
+		\item Automated Geofenced Signal Preemption and Traffic Alerts:
+		When an ambulance is on an active trip, the platform evaluates intersections along the driving route within a 1~km geofenced zone and automatically writes preemption commands to Firebase Realtime Database (\texttt{traffic/<intersection\_id>/command}). Simultaneously, active escape alerts are streamed to assigned traffic police officers in the app via Cloud Firestore, allowing them to monitor or manually release intersections.
+		\item Fail-Safe ESP32 Traffic-Light Firmware:
+		The ESP32 controller firmware was implemented and tested on a four-way, twelve-LED hardware testbed. It maintains autonomous fixed-cycle signal operation when offline or idle, applies incoming preemption overrides immediately, releases intersections automatically after a 5-second post-exit grace period, enforces a 90-second hardware safety watchdog timer, and performs non-blocking Wi-Fi and Firebase reconnection without halting signal cycling.
+	\end{enumerate}
+	
+	\section{Conclusion}
+	The implementation combined the \textit{E-Ambulance} multi-role Flutter application, the hybrid Firebase and Supabase backend, and the ESP32 traffic-light firmware into an end-to-end prototype. Real-time ambulance booking, live GPS tracking, automated Bangladesh NID verification, role-based administration, and route-aware 1~km signal preemption with traffic officer alerting work together, with hardware fail-safes and offline resilience in place. These capabilities show that the proposed architecture is feasible in practice. The next chapter looks at its societal, safety, ethical, and legal implications.
+	
+	
+	\chapter{Societal, Health, Environment, Safety, Ethical, Legal and Cultural Issues}
+	\label{ch:issues}
+	
+	\section{Intellectual Property Considerations}
+	
+	
+	The \textit{Ambulance Management \& Emergency Traffic Preemption System} follows established intellectual property (IP), software licensing, and data-usage standards. The intellectual property aspects of the project fall into four areas:
+	
+	\begin{itemize}
+		\item Original System Architecture and Source Code: The multi-role Flutter mobile application, backend database schemas, role-based access rules, and custom ESP32 traffic light preemption firmware are original artifacts developed specifically for this project. All custom source code and system documentation remain the intellectual property of the project authors and the affiliated academic institution.
+		
+		\item Open-Source Software Libraries: The application and microcontroller firmware rely on widely adopted open-source software packages governed by permissive licenses. Specifically, the mobile client is built using the Flutter SDK (BSD-3-Clause License) alongside community packages such as \texttt{flutter\_map}, \texttt{latlong2}, \texttt{geolocator}, and \texttt{http} (MIT and BSD licenses), while the ESP32 firmware uses the Arduino core (LGPL) and \texttt{ArduinoJson} (MIT License). All dependencies are used in compliance with their respective attribution and redistribution terms without introducing restrictive copyleft conflicts.
+		
+		\item Third-Party Cloud Services and Map Data: Geospatial visualization and intersection discovery make use of OpenStreetMap and Overpass API data, which are licensed under the Open Data Commons Open Database License (ODbL) with proper attribution. Cloud authentication, real-time database synchronization, and place search services provided through Firebase, Supabase, and Google Maps/Places APIs are integrated within their standard developer terms of service and free-tier usage policies.
+		
+		\item Non-Infringement of Commercial Trademarks and Systems: Existing commercial emergency vehicle preemption products referenced in this report, such as Miovision Opticom, are cited solely for academic literature review and comparative evaluation. The proposed system does not replicate proprietary hardware emitters, closed municipal communication protocols, or patented optical/infrared preemption hardware, instead implementing an independent, low-cost IoT and cloud-coordinated architecture.
+	\end{itemize}
+	
+	\section{Ethical Considerations}
+	Our system operates in life-and-death situations, so ethical standards are mandatory. The main ethical considerations in its design and operation are:
+	
+	\begin{itemize}
+		\item Privacy and Consent: The application collects personal details such as names, phone numbers, health-related trip details, and live locations. We collect only essential data, clearly inform users why it is required, and require explicit permission before accessing location services. Personal data is never sold or shared with unauthorized third parties. Furthermore, real-time location tracking of drivers or patients is restricted to active trip durations.
+		\item Honesty and Transparency: The total estimated fare is displayed upfront prior to booking confirmation with zero hidden charges. Arrival times are calculated transparently to provide honest estimations without artificial inflation.
+		\item Fairness and Non-Discrimination: Emergency dispatch requests are allocated strictly to the nearest qualified ambulance driver rather than prioritized by higher bidding or payment capacity. All patients receive equal, fair service regardless of income, background, religion, or location. Drivers are assigned based purely on distance and availability without favoritism.
+		\item Responsibility and Accountability: All participating drivers, traffic personnel, and hospital entities undergo identity verification. Critical administrative actions and signal override requests are recorded in immutable audit logs to enable full traceability and accountability if an incident occurs.
+		\item Preventing Misuse: To prevent illegal signal overrides, road blockages, or fraudulent emergency requests, the system enforces user verification, challenge-response security checks on control signals, and administrative authority to suspend accounts attempting system abuse.
+		\item Fair Treatment of Existing Industry Workers: The platform removes unfair brokerage syndicates and gives existing, honest ambulance drivers direct job requests and transparent earnings, which protects their livelihoods.
+		\item Respect for Other Road Users: Temporarily preempting traffic signals introduces delays to non-emergency road users. While prioritizing life-saving transit is ethically justified, signal preemptions are restricted to verified emergency trips and optimized to minimize disruption to normal traffic flows.
+	\end{itemize}
+	
+	\section{Safety Considerations}
+	Safety measures are designed to protect patients, ambulance drivers, traffic police, surrounding motorists, pedestrians, and system infrastructure:
+	
+	\begin{itemize}
+		\item Traffic Light Signal Safety: To eliminate collision risks when issuing green lights to emergency vehicles, opposing traffic directions are guaranteed adequate yellow-to-red transition intervals. Safe signal sequencing is enforced in both automatic and manual override modes. In the event of network disconnection, invalid command execution, or system reboots, intersection controllers automatically fail-safe back to standard cyclic operation.
+		\item Protection of Signal Control: Signal preemption privileges are granted exclusively to verified ambulances on active emergency routes. Wireless control commands use challenge-response cryptographic validation alongside directional and spatial proximity checks to prevent unauthorized signal tampering.
+		\item Driver and Patient Safety: The mobile interface features large action buttons and clear directions designed to minimize cognitive load and eliminate the need for manual typing while driving. Live route tracking allows family members and administrators to monitor transit progress for unexpected stops or route deviations.
+		\item Safety of Surrounding Road Users: Early proximity alerts issued to traffic police and automated preemption clear signal queues prior to the ambulance's arrival. This reduces high-speed weaving through congested intersections. Pedestrian clearance phases are preserved prior to granting green signals.
+		\item Data and System Security: System data is protected using role-based access control and encrypted transmission protocols. High-availability cloud backend infrastructure with automated backup mechanisms prevents service outages during active operations.
+		\item Stepwise Testing and Verification: System functionality is systematically tested on hardware models before undertaking pilot intersection trials conducted under municipal authorization and live police oversight. Deployment on public roadways occurs only after validating fail-safe signal logic.
+		\item Fail-Safe Redundancy Plan: If hardware, connectivity, or application failures occur, traffic management falls back to standard manual traffic police control and conventional signal timing, so road safety is not compromised.
+	\end{itemize}
+	
+	\section{Legal Considerations}
+	Before production deployment, the following legal and regulatory aspects must be reviewed:
+	
+	\begin{itemize}
+		\item Business Registration: Commercial operation requires formal company registration, trade licensing, and corporate tax registration.
+		\item Vehicle and Driver Regulatory Compliance: System participation is restricted to ambulances with verified vehicle fitness certificates and drivers holding valid commercial driving licenses, validated by administrators prior to account approval.
+		\item Health Sector Regulations: Operational alignment with health authority policies and hospital partner fare structures ensures compliance within the emergency transport domain.
+		\item Traffic Authority Authorization: Deploying intersection hardware and issuing signal preemptions requires written authorization and operational agreements with city corporations and traffic police authorities. Unauthorized hardware deployments on public intersections are prohibited.
+		\item Data Protection and Cybersecurity Compliance: Personal identification and real-time location data management complies with applicable national cybersecurity laws and data protection mandates regarding secure storage, usage restriction, and data purging.
+		\item Financial and Payment Gateway Compliance: Digital payment processing follows central bank regulations and certified payment gateway security protocols.
+		\item Terms of Service and Privacy Policy: Users, drivers, and institutional entities must review and accept formal Terms of Service and Privacy Policies upon account creation.
+		\item Liability and Insurance: Terms governing service liability, along with institutional liability insurance coverage, are established to manage potential risks associated with emergency transport delays or system disruptions.
+		\item Intellectual Property and Licensing: Third-party software dependencies, open-source libraries, mapping APIs, and spatial datasets adhere strictly to their respective distribution licensing agreements.
+	\end{itemize}
+	
+	\section{Impact of the Project on Societal, Health, and Cultural Issues}
+	
+	The Ambulance Management \& Emergency Traffic Preemption System supports environmental conservation and operational sustainability in the following ways:
+	
+	\begin{itemize}
+		\item Reduction in Fuel Waste and Air Pollution: Vehicles idling in heavy traffic consume fuel inefficiently while emitting unnecessary greenhouse gases and air pollutants. By preemptively clearing intersection signals and creating green corridors for emergency vehicles, idling time is minimized. This leads directly to reduced fuel consumption and lower exhaust emissions from ambulances, as well as reduced traffic buildup for surrounding motorists.
+		\item Optimized Route Navigation: Spatial route analysis identifies optimal transit paths, preventing unnecessary driving distance, minimizing fuel consumption, and reducing overall vehicle wear and tear.
+		\item Paperless Operations: Administrative procedures, vehicle registration workflows, driver verification records, and trip history logs are managed completely digitally, eliminating paper waste across operational procedures.
+		\item Electronic Waste Management: While ESP32 controllers and embedded traffic hardware are low-cost components, responsible electronic lifecycle management is essential. Hardware modules are selected for durability, designed to be repairable, and prioritized for safe electronic waste recycling at end-of-life rather than disposal in standard landfills.
+		\item Energy Efficiency and Cloud Resource Optimization: System architecture emphasizes lightweight data transmissions and efficient server communication to minimize power consumption across end-user mobile devices and cloud infrastructure. Future hardware iterations may integrate solar power with rechargeable battery setups for outdoor traffic intersection controllers to reduce grid power reliance.
+		\item Long-Term Project Sustainability and Scalability: Built using open standards, flexible APIs, and widely adopted open-source frameworks, the system architecture is easily maintainable and extensible. It can scale across multiple municipalities and extend to other emergency response fleets, such as fire services and law enforcement. Additionally, a self-sustaining business model based on small commission fees is meant to keep the system viable over the long term without depending on one-time initial funding grants.
+	\end{itemize}
+	
+	
+	\chapter{Addressing Complex Engineering Problems and Activities}
+	\label{ch:complex}
+	
+	\section{Complex Engineering Problems Associated with the Current Project}
+	The project involves several complex engineering problems because it combines mobile application development, database management, hardware control, and security. These problems require careful planning because the system deals with emergency services and public safety. A failure in any important part may affect patients, ambulance drivers, or other road users. Table~\ref{tab:engineering_problems} describes the major engineering problems associated with our project.
+	
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{Complex Engineering Problems}
+		\label{tab:engineering_problems}
+		\begin{tabular}{|p{0.08\textwidth}|p{0.32\textwidth}|p{0.50\textwidth}|}
+			\hline
+			\textbf{No.} & \textbf{Complex Engineering Problem} & \textbf{Description} \\
+			\hline
+			1 & Traffic Signal Preemption & Determining when and how to give an ambulance priority at an intersection by changing the traffic signal, while maintaining safety for other road users. \\
+			\hline
+			2 & Traffic Signal Control & Controlling traffic signals safely without creating risks for other vehicles and pedestrians. \\
+			\hline
+			3 & Signal Coordination & Ensuring that two opposite directions never receive a green signal at the same time. \\
+			\hline
+			4 & Data Security & Protecting user information, live locations, and other sensitive data. \\
+			\hline
+			5 & Fake Request Prevention & Preventing fake ambulance requests and ensuring that the system is not misused. \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	\section{Complex Engineering Activities Associated with the Current Project}
+	Developing this system requires different engineering activities that involve several technologies and technical decisions. We need to develop the mobile application, manage data, integrate map services, and connect the software with hardware. All these components must work together properly to provide the required services. Table~\ref{tab:engineering_activities} describes the major engineering activities performed during the development of our project.
+	
+	\begin{table}[H]
+		\centering
+		\renewcommand{\arraystretch}{1.3}
+		\caption{Complex Engineering Activities}
+		\label{tab:engineering_activities}
+		\begin{tabular}{|p{0.08\textwidth}|p{0.32\textwidth}|p{0.50\textwidth}|}
+			\hline
+			\textbf{No.} & \textbf{Complex Engineering Activity} & \textbf{Description} \\
+			\hline
+			1 & Mobile Application Development & Developing applications using Flutter and Dart for patients, drivers, traffic police, hospitals, and admins. \\
+			\hline
+			2 & Database Integration & Connecting Firebase and Supabase to manage authentication, user roles, bookings, chat, and real-time data. \\
+			\hline
+			3 & Map Integration & Using Google Maps and OpenStreetMap for location tracking, route analysis, and finding intersections. \\
+			\hline
+			4 & Hardware Integration & Connecting an ESP32 controller with a traffic light model to test signal control. \\
+			\hline
+			5 & Signal Control Implementation & Designing a safe signal sequence, checking commands, and handling connection failures. \\
+			\hline
+			6 & Security Implementation & Managing user permissions, verifying accounts, and protecting system data. \\
+			\hline
+			7 & System Testing & Testing different modules and checking system performance under different situations. \\
+			\hline
+			8 & System Coordination & Combining mobile applications, databases, maps, networks, and hardware to make the complete system work together. \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	
+	\chapter{Conclusions}
+	\label{ch:conclusion}
+	
+	
+	\section{Summary}
+	In this project, we studied the problems of ambulance services and emergency transportation in Bangladesh and proposed an Ambulance Dispatch and Traffic Preemption System to solve some of these problems. In large cities like Dhaka, ambulances often get stuck in traffic, while patients and their families also face difficulties finding an ambulance at a fair price because of middlemen and syndicates. To address these issues, our system provides a platform where patients can register, select their required ambulance type, check the fare, book an ambulance, and track its live location. Ambulance drivers can register with their license and vehicle information, receive booking requests, and manage their trips through the application. The system also connects traffic police with ambulance drivers by sending alerts about approaching ambulances and providing information about their routes. This allows traffic police to prepare the road in advance and help the ambulance pass through intersections with less delay. 
+	
+	We have used Flutter and Dart for mobile application development, Firebase for authentication and communication, Supabase with PostgreSQL for data management and real-time dispatch, Google Maps for route calculation, and OpenStreetMap with the Overpass API for finding traffic signals along the route. We have also used an ESP32-based traffic light setup to demonstrate how emergency traffic preemption can work. Along with the technical development, we studied the market, technical, economic, operational, legal, schedule, and social feasibility of the proposed system. We also considered important issues such as user privacy, data security, traffic safety, intellectual property, and the impact of the project on society and the environment. Overall, our project aims to make ambulance services more organized, reduce unnecessary delays, provide fairer pricing, and improve coordination between ambulance drivers and traffic police.
+	
+	\section{Limitations}
+	Our system has the following limitations:
+	
+	\begin{enumerate}
+		\item Internet Dependency: The system requires an active internet connection for booking, live tracking, real-time communication, and sending traffic alerts. If the internet connection is lost, some of these features may not work properly.
+		\item GPS Accuracy: The system depends on GPS to track ambulance locations and calculate routes. In some areas, GPS accuracy may be affected, which can result in incorrect locations or route information.
+		\item Traffic Signal Data: The system uses OpenStreetMap and the Overpass API to find traffic signals along the ambulance route. However, the available map data may not always be complete or updated. Incorrect signal information can affect the traffic alert system.
+		\item Limited Hardware Implementation: Our ESP32-based traffic light setup is mainly designed for demonstration purposes. Connecting the system to actual traffic signals requires proper hardware, testing, and permission from the relevant authorities.
+		\item Real-World Implementation: The system has not yet been deployed across the entire city. To operate on a large scale, we need cooperation from hospitals, ambulance owners, traffic police, and government authorities.
+		\item Fake Booking Requests: The current system includes user registration and account verification, but it does not yet have an advanced mechanism to identify every fake or unnecessary emergency request. Such requests can waste ambulance resources and delay real emergencies.
+		\item Scalability and Maintenance: The free versions of Firebase and Supabase may be sufficient for development and testing, but handling a large number of users and bookings will require paid services, regular maintenance, monitoring, and additional resources.
+	\end{enumerate}
+	
+	
+	
+	\section{Recommendations and Future Works}
+	We plan to improve the system in the following ways:
+	
+	\begin{enumerate}
+		\item NID Verification with Face Recognition: We plan to combine National ID (NID) information with face recognition. This would help verify users' identity, reduce fake or duplicate accounts, and make registration more reliable and secure.
+		\item Extend the System to All Emergency Vehicles: Our main focus is currently on ambulance services. We want to extend the system to fire service vehicles, police vehicles, and other emergency response units, so that they can receive traffic support through the same platform.
+		\item Strict Action Against Fake Requests: We plan to introduce rules and penalties for users who deliberately make fake ambulance booking requests or misuse the system. Depending on how serious the violation is, the action may include financial fines, temporary or permanent account suspension, and legal action against the responsible person. This would discourage misuse and keep ambulances available for patients who genuinely need them.
+		\item AI Chatbot Integration: We plan to add an AI-powered chatbot where users can ask about ambulance booking, available ambulance types, fares, and other services. It can also guide them through the booking process and give basic help with using the application.
+		\item AI-Integrated Camera for Traffic Detection: We want to use AI-powered cameras to detect slow-moving traffic and road congestion automatically and report on busy roads. The system could use this information to identify better routes for ambulances and help traffic police manage congested intersections more effectively.
+	\end{enumerate}
+	
+	Our long-term goal is to develop a complete emergency transportation and traffic management platform that supports different emergency services, reduces traffic delays, and helps people receive emergency assistance as quickly as possible.
+	
+	
+	%%  REFERENCES
+	
+	\backchapter{References}
+	
+	\nocite{*}
+	\bibliographystyle{IEEEtran}
+	\bibliography{reference}
+	
+	
+	
+\end{document}

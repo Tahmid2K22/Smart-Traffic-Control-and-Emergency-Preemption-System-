@@ -1,6 +1,10 @@
 -- ============================================================
 -- E-Ambulance: Bangladeshi NID verification
 -- Run this in: Supabase Console -> SQL Editor -> New Query
+--
+-- The sign-up flow reads the NID card photo with Groq's vision model
+-- (from the app, see lib/services/nid_service.dart) and then checks the
+-- details it read against this table. Keep one row per real NID.
 -- ============================================================
 
 -- 1. Table that mirrors the Bangladesh Election Commission NID record

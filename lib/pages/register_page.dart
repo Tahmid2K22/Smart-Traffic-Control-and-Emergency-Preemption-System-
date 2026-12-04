@@ -19,9 +19,7 @@ class RegisterPage extends StatefulWidget {
 
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _nidController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -31,12 +29,15 @@ class _RegisterPageState extends State<RegisterPage> {
   final _authService = AuthService();
 
   String _role = 'user';
-  DateTime? _birthDate;
   String? _selectedCity;
   String? _selectedVehicleType;
   XFile? _licenseImage;
   Future<Uint8List>? _licenseBytesFuture;
   bool _licenseImageError = false;
+  Uint8List? _nidBytes;
+  NidScanResult? _nidDetails;
+  bool _nidScanning = false;
+  String? _nidError;
   bool _isLoading = false;
 
   bool get _isDriver => _role == 'driver';
@@ -48,29 +49,26 @@ class _RegisterPageState extends State<RegisterPage> {
       setState(() => _licenseImageError = true);
       return;
     }
+    final nid = _nidDetails;
+    if (nid == null) {
+      setState(() => _nidError = _nidError ?? 'Please scan the front of your NID card.');
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {
-      // Verify Bangladeshi NID before sign up.
-      if (_birthDate == null) {
-        throw StateError('Please select your date of birth.');
-      }
-      if (!NidService.isValidNidFormat(_nidController.text)) {
-        throw StateError('Please enter a valid 10/13/17-digit Bangladeshi NID.');
-      }
-      final verified = await NidService.verifyNid(
-        nidNumber: _nidController.text,
-        fullName: _nameController.text,
-        dateOfBirth: _birthDate!,
+      // Name, date of birth and NID number all come from the card scan; they
+      // are then checked against the national NID database (Supabase).
+      final lookup = await NidService.verifyNid(
+        nidNumber: nid.nidNumber,
+        fullName: nid.name,
+        dateOfBirth: nid.dateOfBirth!,
       );
-      if (!verified) {
-        throw StateError(
-          'NID details do not match. Please check your name and '
-          'date of birth.',
-        );
+      if (!lookup.verified) {
+        throw StateError(lookup.message);
       }
       await _authService.register(
-        name: _nameController.text,
+        name: nid.name,
         email: _emailController.text,
         phone: _phoneController.text,
         password: _passwordController.text,
@@ -114,7 +112,11 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Future<void> _showImageSourceSheet() async {
+  Future<void> _pickImage({
+    required void Function(XFile image) onPicked,
+    int imageQuality = 80,
+    double maxWidth = 1600,
+  }) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       showDragHandle: true,
@@ -142,27 +144,57 @@ class _RegisterPageState extends State<RegisterPage> {
     try {
       final image = await _imagePicker.pickImage(
         source: source,
-        imageQuality: 80,
-        maxWidth: 1600,
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
       );
-      if (mounted && image != null) {
-        setState(() {
-          _licenseImage = image;
-          _licenseBytesFuture = image.readAsBytes();
-          _licenseImageError = false;
-        });
-      }
+      if (mounted && image != null) onPicked(image);
     } catch (error) {
       _showError('Could not select the image. Please try again.');
       debugPrint('Image picker error: $error');
     }
   }
 
+  Future<void> _showLicenseImageSheet() => _pickImage(
+        onPicked: (image) => setState(() {
+          _licenseImage = image;
+          _licenseBytesFuture = image.readAsBytes();
+          _licenseImageError = false;
+        }),
+      );
+
+  /// Sharper settings than the licence picker: the scanner must read small,
+  /// thin NID digits reliably.
+  Future<void> _showNidImageSheet() => _pickImage(
+        imageQuality: 90,
+        maxWidth: 2000,
+        onPicked: (image) async {
+          final bytes = await image.readAsBytes();
+          if (!mounted) return;
+          setState(() {
+            _nidBytes = bytes;
+            _nidDetails = null;
+            _nidError = null;
+            _nidScanning = true;
+          });
+
+          final result = await NidService.scan(bytes);
+          if (!mounted) return;
+          setState(() {
+            _nidScanning = false;
+            if (result.valid) {
+              _nidDetails = result;
+              _nidError = null;
+            } else {
+              _nidDetails = null;
+              _nidError = result.message;
+            }
+          });
+        },
+      );
+
   @override
   void dispose() {
-    _nameController.dispose();
     _phoneController.dispose();
-    _nidController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -205,13 +237,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 const SizedBox(height: 32),
                 _buildRoleSwitcher(),
                 const SizedBox(height: 24),
-                _buildTextField(
-                  controller: _nameController,
-                  label: 'Full Name',
-                  icon: Icons.person_rounded,
-                  keyboardType: TextInputType.name,
-                  validator: (value) => _required(value, 'Please enter your full name.'),
-                ),
+                _buildNidImagePicker(),
                 const SizedBox(height: 16),
                 _buildTextField(
                   controller: _phoneController,
@@ -220,23 +246,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   keyboardType: TextInputType.phone,
                   validator: (value) => _required(value, 'Please enter your phone number.'),
                 ),
-                const SizedBox(height: 16),
-                _buildTextField(
-                  controller: _nidController,
-                  label: 'NID Number (10/13/17 digits)',
-                  icon: Icons.badge_rounded,
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    final nid = value?.trim() ?? '';
-                    if (nid.isEmpty) return 'Please enter your NID number.';
-                    if (!NidService.isValidNidFormat(nid)) {
-                      return 'NID must be 10, 13 or 17 digits.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                _buildBirthDateField(),
                 const SizedBox(height: 16),
                 _buildCityDropdown(),
                 const SizedBox(height: 16),
@@ -326,36 +335,6 @@ class _RegisterPageState extends State<RegisterPage> {
   String? _required(String? value, String message) =>
       value == null || value.trim().isEmpty ? message : null;
 
-  Widget _buildBirthDateField() {
-    final label = _birthDate == null
-        ? 'Date of Birth'
-        : '${_birthDate!.day.toString().padLeft(2, '0')}/'
-            '${_birthDate!.month.toString().padLeft(2, '0')}/'
-            '${_birthDate!.year}';
-    return InkWell(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: _birthDate ?? DateTime(2000, 1, 1),
-          firstDate: DateTime(1900),
-          lastDate: DateTime.now(),
-        );
-        if (!mounted || picked == null) return;
-        setState(() => _birthDate = picked);
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: InputDecorator(
-        decoration: _inputDecoration('Date of Birth', Icons.calendar_today_rounded),
-        child: Text(
-          label,
-          style: GoogleFonts.poppins(
-            color: _birthDate == null ? AppColors.textGrey : AppColors.textDark,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildRoleSwitcher() {
     return SegmentedButton<String>(
       segments: const [
@@ -366,7 +345,6 @@ class _RegisterPageState extends State<RegisterPage> {
       onSelectionChanged: (selection) {
         setState(() {
           _role = selection.first;
-          _birthDate = null;
           _selectedCity = null;
           _selectedVehicleType = null;
           _licenseImage = null;
@@ -436,12 +414,137 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  Widget _buildNidImagePicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: _nidScanning ? null : _showNidImageSheet,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 150,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _nidError != null
+                    ? AppColors.primary
+                    : _nidDetails != null
+                        ? AppColors.success
+                        : AppColors.textLight.withValues(alpha: 0.3),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: _nidScanning
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Reading your NID card…',
+                        style: GoogleFonts.poppins(color: AppColors.textGrey),
+                      ),
+                    ],
+                  )
+                : _nidBytes == null
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_a_photo_rounded, size: 34, color: AppColors.primary),
+                          const SizedBox(height: 8),
+                          Text(
+                            'NID Card Photo (front side)',
+                            style: GoogleFonts.poppins(color: AppColors.textGrey),
+                          ),
+                          Text(
+                            'Name, date of birth and NID come from the card',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.poppins(fontSize: 11, color: AppColors.textLight),
+                          ),
+                        ],
+                      )
+                    : Image.memory(_nidBytes!, fit: BoxFit.cover),
+          ),
+        ),
+        if (_nidError != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 12, top: 8),
+            child: Text(
+              _nidError!,
+              style: TextStyle(color: AppColors.primary, fontSize: 12),
+            ),
+          ),
+        if (_nidDetails != null) _buildNidSummary(_nidDetails!),
+      ],
+    );
+  }
+
+  Widget _buildNidSummary(NidScanResult details) {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.verified_rounded, size: 18, color: AppColors.success),
+              const SizedBox(width: 8),
+              Text(
+                'Read from your NID',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _summaryRow('Name', details.name),
+          _summaryRow('Date of Birth', details.dateOfBirthLabel),
+          _summaryRow('NID Number', details.nidNumber),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textLight),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textDark),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLicenseImagePicker({String label = 'Upload Driving License / NID Photo'}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InkWell(
-          onTap: _showImageSourceSheet,
+          onTap: _showLicenseImageSheet,
           borderRadius: BorderRadius.circular(12),
           child: Container(
             height: 150,

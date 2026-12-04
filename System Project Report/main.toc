@@ -1,0 +1,65 @@
+\contentsline {front}{Title Page}{i}{section*.1}%
+\contentsline {front}{Acknowledgment}{ii}{section*.3}%
+\contentsline {front}{Abstract}{iii}{section*.5}%
+\contentsline {front}{Contents}{iv}{section*.6}%
+\contentsline {front}{List of Tables}{vii}{section*.7}%
+\contentsline {front}{List of Figures}{viii}{section*.8}%
+\contentsline {chapter}{\numberline {I}Introduction}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Introduction}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Background / Problem Statement}{2}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Objectives}{2}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Scope}{3}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Unfamiliarity of the Problem / Topic / Solution}{4}{section.1.5}%
+\contentsline {section}{\numberline {1.6}Project Planning and Work Distribution}{5}{section.1.6}%
+\contentsline {section}{\numberline {1.7}Applications of the Work}{9}{section.1.7}%
+\contentsline {section}{\numberline {1.8}Organization of the Project}{10}{section.1.8}%
+\contentsline {chapter}{\numberline {II}Related Works}{11}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Introduction}{11}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Related Works}{11}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Mobile Ambulance Booking and Tracking Systems}{12}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Commercial Emergency Vehicle Preemption Systems}{12}{subsection.2.2.2}%
+\contentsline {subsection}{\numberline {2.2.3}V2X, Reinforcement Learning, and 6G-Based Approaches}{12}{subsection.2.2.3}%
+\contentsline {section}{\numberline {2.3}Discussion}{13}{section.2.3}%
+\contentsline {chapter}{\numberline {III}Methodology}{15}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Introduction}{15}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Detailed Methodology}{15}{section.3.2}%
+\contentsline {section}{\numberline {3.3}System Analysis}{15}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Categories of Users and User Roles}{16}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}System Modules}{16}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}System Data Requirements (Input Data)}{17}{subsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.3.4}Software and Hardware Requirements}{18}{subsection.3.3.4}%
+\contentsline {subsection}{\numberline {3.3.5}Overall Framework / Flowchart}{19}{subsection.3.3.5}%
+\contentsline {subsection}{\numberline {3.3.6}Architectural Layers}{19}{subsection.3.3.6}%
+\contentsline {subsection}{\numberline {3.3.7}End-to-End Operational Workflow}{21}{subsection.3.3.7}%
+\contentsline {section}{\numberline {3.4}Conclusion}{22}{section.3.4}%
+\contentsline {chapter}{\numberline {IV}Implementation and Discussions}{23}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Introduction}{23}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Experimental Setup}{24}{section.4.2}%
+\contentsline {subsection}{\numberline {4.2.1}Hardware Configuration and Pin Mapping}{24}{subsection.4.2.1}%
+\contentsline {subsection}{\numberline {4.2.2}Cloud Communication and Telemetry Architecture}{24}{subsection.4.2.2}%
+\contentsline {subsection}{\numberline {4.2.3}Signal Timing, Preemption Logic, and Fail-Safe Mechanisms}{25}{subsection.4.2.3}%
+\contentsline {section}{\numberline {4.3}Implementation and Results}{26}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Software Implementation}{26}{subsection.4.3.1}%
+\contentsline {subsubsection}{\numberline {4.3.1.1}Authentication and Role-Based Routing}{26}{subsubsection.4.3.1.1}%
+\contentsline {subsubsection}{\numberline {4.3.1.2}Hospital Discovery, Routing, and Live Traffic Detection}{27}{subsubsection.4.3.1.2}%
+\contentsline {subsubsection}{\numberline {4.3.1.3}Real-Time Ambulance Dispatch, Tracking, and In-App Chat}{28}{subsubsection.4.3.1.3}%
+\contentsline {subsubsection}{\numberline {4.3.1.4}Route-Aware Geofenced Signal Preemption}{30}{subsubsection.4.3.1.4}%
+\contentsline {subsubsection}{\numberline {4.3.1.5}Traffic Officer Alerting and Signal Control}{31}{subsubsection.4.3.1.5}%
+\contentsline {subsubsection}{\numberline {4.3.1.6}Automated Bangladesh NID Verification}{32}{subsubsection.4.3.1.6}%
+\contentsline {subsubsection}{\numberline {4.3.1.7}Hospital, Admin, and Audit Workflows}{33}{subsubsection.4.3.1.7}%
+\contentsline {subsection}{\numberline {4.3.2}Objectives Achieved}{36}{subsection.4.3.2}%
+\contentsline {section}{\numberline {4.4}Conclusion}{37}{section.4.4}%
+\contentsline {chapter}{\numberline {V}Societal, Health, Environment, Safety, Ethical, Legal and Cultural Issues}{38}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Intellectual Property Considerations}{38}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Ethical Considerations}{39}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Safety Considerations}{40}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Legal Considerations}{41}{section.5.4}%
+\contentsline {section}{\numberline {5.5}Impact of the Project on Societal, Health, and Cultural Issues}{42}{section.5.5}%
+\contentsline {chapter}{\numberline {VI}Addressing Complex Engineering Problems and Activities}{44}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Complex Engineering Problems Associated with the Current Project}{44}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Complex Engineering Activities Associated with the Current Project}{45}{section.6.2}%
+\contentsline {chapter}{\numberline {VII}Conclusions}{47}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Summary}{47}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Limitations}{48}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Recommendations and Future Works}{49}{section.7.3}%
+\contentsline {chapter}{References}{51}{section*.30}%

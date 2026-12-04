@@ -71,7 +71,7 @@
 #define WIFI_PASSWORD    ""           // fill in locally; rotate if leaked
 #define DB_URL           "https://e-ambulance-system-001-default-rtdb.firebaseio.com"
 #define DB_SECRET        ""           // empty: open bench rules (docs/rtdb_traffic_setup.md)
-#define INTERSECTION_ID  "khulna_royal_mor"  // must match the Firestore intersections doc id
+#define INTERSECTION_ID  "khulna_durbar_bangla"  // must match the Firestore intersections doc id
 
 #define STATUS_INTERVAL_MS  5000
 
